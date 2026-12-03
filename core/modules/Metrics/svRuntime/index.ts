@@ -14,6 +14,8 @@ import got from '@lib/got';
 import { throttle } from 'throttle-debounce';
 import { TimeCounter } from '../statsUtils';
 import { FxMonitorHealth } from '@shared/enums';
+import { serverContextStorage } from '@core/multiServer/context';
+import type ServerInstance from '@core/multiServer/ServerInstance';
 const console = consoleFactory(modulename);
 
 
@@ -29,6 +31,7 @@ const LOG_DATA_FILE_NAME = 'stats_svRuntime.json';
 export default class SvRuntimeMetrics {
     public readonly timers: NodeJS.Timeout[] = [];
     private readonly logFilePath: string;
+    private readonly ownerServer: ServerInstance | undefined;
     private statsLog: SvRtLogType = [];
     private lastFxsMemory: number | undefined;
     private lastNodeMemory: SvRtNodeMemoryType | undefined;
@@ -46,6 +49,7 @@ export default class SvRuntimeMetrics {
     );
 
     constructor(profilePath: string = txEnv.profilePath) {
+        this.ownerServer = serverContextStorage.getStore();
         this.logFilePath = `${profilePath}/data/${LOG_DATA_FILE_NAME}`;
         setImmediate(() => {
             this.loadStatsHistory();
@@ -53,11 +57,17 @@ export default class SvRuntimeMetrics {
 
         //Cron functions
         this.timers.push(setInterval(() => {
-            this.collectStats().catch((error) => {
-                console.verbose.warn('Error while collecting server stats.');
-                console.verbose.dir(error);
+            this.inServerContext(() => {
+                this.collectStats().catch((error) => {
+                    console.verbose.warn('Error while collecting server stats.');
+                    console.verbose.dir(error);
+                });
             });
         }, 60 * 1000));
+    }
+
+    private inServerContext<T>(fn: () => T): T {
+        return this.ownerServer ? this.ownerServer.runInContext(fn) : fn();
     }
 
 
@@ -193,7 +203,9 @@ export default class SvRuntimeMetrics {
         if (fetchRawPerfDataRes.status === 'rejected') throw fetchRawPerfDataRes.reason;
 
         const { perfBoundaries, perfMetrics } = fetchRawPerfDataRes.value;
-        txCore.metrics.txRuntime.perfCollectionTime.count(collectionTime.milliseconds);
+        this.inServerContext(() => {
+            txCore.metrics.txRuntime.perfCollectionTime.count(collectionTime.milliseconds);
+        });
 
         //Check for min tick count
         if (
@@ -231,7 +243,9 @@ export default class SvRuntimeMetrics {
         this.lastRawPerfData = perfMetrics;
 
         //Push the updated data to the dashboard ws room
-        txCore.webServer.webSocket.pushRefresh('dashboard');
+        this.inServerContext(() => {
+            txCore.webServer.webSocket.pushRefresh('dashboard');
+        });
 
         //Check if enough time passed since last collection
         const now = Date.now();
@@ -244,7 +258,7 @@ export default class SvRuntimeMetrics {
         if (!perfToSave) return;
 
         //Get player count locally or from external source
-        let playerCount = txCore.fxPlayerlist.onlineCount;
+        let playerCount = this.inServerContext(() => txCore.fxPlayerlist.onlineCount);
         if (txDevEnv.EXT_STATS_HOST) {
             try {
                 const playerCountResp = await got(`http://${netEndpoint}/players.json`).json<any[]>();

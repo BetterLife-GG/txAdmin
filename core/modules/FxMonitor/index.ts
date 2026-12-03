@@ -10,6 +10,8 @@ import { secsToShortestDuration } from '@lib/misc';
 import { setRuntimeFile } from '@lib/fxserver/runtimeFiles';
 import { FxMonitorHealth } from '@shared/enums';
 import cleanPlayerName from '@shared/cleanPlayerName';
+import { serverContextStorage, txGlobal } from '@core/multiServer/context';
+import type ServerInstance from '@core/multiServer/ServerInstance';
 const console = consoleFactory(modulename);
 
 
@@ -87,6 +89,7 @@ class LimitedArray<T> extends Array<T> {
  */
 export default class FxMonitor {
     public readonly timers: NodeJS.Timer[] = [];
+    private readonly ownerServer: ServerInstance | undefined;
 
     //Status tracking
     private readonly statusLog = new LimitedArray<StatusLogEntry>(MAX_LOG_ENTRIES);
@@ -110,9 +113,14 @@ export default class FxMonitor {
 
 
     constructor() {
+        this.ownerServer = serverContextStorage.getStore();
         // Cron functions
-        this.timers.push(setInterval(() => this.performHealthCheck(), HC_CONFIG.requestInterval));
-        this.timers.push(setInterval(() => this.updateStatus(), 1000));
+        this.timers.push(setInterval(() => this.inServerContext(() => this.performHealthCheck()), HC_CONFIG.requestInterval));
+        this.timers.push(setInterval(() => this.inServerContext(() => this.updateStatus()), 1000));
+    }
+
+    private inServerContext<T>(fn: () => T): T {
+        return this.ownerServer ? this.ownerServer.runInContext(fn) : fn();
     }
 
 
@@ -479,30 +487,36 @@ export default class FxMonitor {
 
         //Make request
         const reqResult = await fetchDynamicJson(childState.netEndpoint, HC_CONFIG.requestTimeout);
-        if (!reqResult.success) {
-            this.lastHealthCheckError = reqResult;
-            return;
-        }
-        const dynamicJson = reqResult.data;
-
-        //Successfull healthcheck
-        this.lastHealthCheckError = null;
-        this.healthCheckMonitor.markHealthy();
-
-        //Checking for the maxClients
-        if (dynamicJson.sv_maxclients) {
-            const maxClients = dynamicJson.sv_maxclients;
-            txCore.cacheStore.set('fxsRuntime:maxClients', maxClients);
-            if (txHostConfig.forceMaxClients && maxClients > txHostConfig.forceMaxClients) {
-                txCore.fxRunner.sendCommand(
-                    'sv_maxclients',
-                    [txHostConfig.forceMaxClients],
-                    SYM_SYSTEM_AUTHOR
-                );
-                console.error(`${txHostConfig.sourceName}: Detected that the server has sv_maxclients above the limit (${txHostConfig.forceMaxClients}). Changing back to the limit.`);
-                txCore.logger.admin.writeSystem('SYSTEM', `changing sv_maxclients back to ${txHostConfig.forceMaxClients}`);
+        this.inServerContext(() => {
+            if (!reqResult.success) {
+                this.lastHealthCheckError = reqResult;
+                return;
             }
-        }
+            const dynamicJson = reqResult.data;
+
+            //Successfull healthcheck
+            this.lastHealthCheckError = null;
+            this.healthCheckMonitor.markHealthy();
+
+            //Checking for the maxClients
+            if (dynamicJson.sv_maxclients) {
+                const maxClients = dynamicJson.sv_maxclients;
+                const prevMaxClients = txCore.cacheStore.get('fxsRuntime:maxClients');
+                txCore.cacheStore.set('fxsRuntime:maxClients', maxClients);
+                if (prevMaxClients !== maxClients) {
+                    txGlobal.serverManager?.pushServerListUpdate();
+                }
+                if (txHostConfig.forceMaxClients && maxClients > txHostConfig.forceMaxClients) {
+                    txCore.fxRunner.sendCommand(
+                        'sv_maxclients',
+                        [txHostConfig.forceMaxClients],
+                        SYM_SYSTEM_AUTHOR
+                    );
+                    console.error(`${txHostConfig.sourceName}: Detected that the server has sv_maxclients above the limit (${txHostConfig.forceMaxClients}). Changing back to the limit.`);
+                    txCore.logger.admin.writeSystem('SYSTEM', `changing sv_maxclients back to ${txHostConfig.forceMaxClients}`);
+                }
+            }
+        });
     }
 
 
@@ -561,26 +575,28 @@ export default class FxMonitor {
                     .digest('hex')
                     .padStart(16, '0');
                 const iconFilename = `icon-${iconHash}.png`;
-                await setRuntimeFile(iconFilename, Buffer.from(infoJson.icon, 'base64'));
-                txCore.cacheStore.set(iconCacheKey, iconFilename);
+                await this.inServerContext(() => setRuntimeFile(iconFilename, Buffer.from(infoJson.icon!, 'base64')));
+                this.inServerContext(() => txCore.cacheStore.set(iconCacheKey, iconFilename));
             } catch (error) {
                 console.error(`Failed to save server icon: ${(error as any).message ?? 'Unknown error'}`);
             }
         } else {
-            txCore.cacheStore.delete(iconCacheKey);
+            this.inServerContext(() => txCore.cacheStore.delete(iconCacheKey));
         }
 
         //Upserts the runtime data
-        txCore.cacheStore.upsert('fxsRuntime:bannerConnecting', infoJson.bannerConnecting);
-        txCore.cacheStore.upsert('fxsRuntime:bannerDetail', infoJson.bannerDetail);
-        txCore.cacheStore.upsert('fxsRuntime:locale', infoJson.locale);
-        txCore.cacheStore.upsert('fxsRuntime:projectDesc', infoJson.projectDesc);
-        if (infoJson.projectName) {
-            txCore.cacheStore.set('fxsRuntime:projectName', cleanPlayerName(infoJson.projectName).displayName);
-        } else {
-            txCore.cacheStore.delete('fxsRuntime:projectName');
-        }
-        txCore.cacheStore.upsert('fxsRuntime:tags', infoJson.tags);
+        this.inServerContext(() => {
+            txCore.cacheStore.upsert('fxsRuntime:bannerConnecting', infoJson.bannerConnecting);
+            txCore.cacheStore.upsert('fxsRuntime:bannerDetail', infoJson.bannerDetail);
+            txCore.cacheStore.upsert('fxsRuntime:locale', infoJson.locale);
+            txCore.cacheStore.upsert('fxsRuntime:projectDesc', infoJson.projectDesc);
+            if (infoJson.projectName) {
+                txCore.cacheStore.set('fxsRuntime:projectName', cleanPlayerName(infoJson.projectName).displayName);
+            } else {
+                txCore.cacheStore.delete('fxsRuntime:projectName');
+            }
+            txCore.cacheStore.upsert('fxsRuntime:tags', infoJson.tags);
+        });
     }
 
 
