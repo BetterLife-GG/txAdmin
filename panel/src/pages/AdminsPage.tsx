@@ -192,6 +192,7 @@ export default function AdminsPage() {
     const admins = data?.admins ?? [];
     const permsEntries = Object.entries(data?.registeredPermissions ?? {});
     const servers = data?.servers ?? [];
+    const serverNameBySlug = new Map(servers.map((s) => [s.slug, s.name]));
 
     const generalPerms = permsEntries.filter(([id]) => !id.startsWith('players.') && !id.startsWith('menu.'));
     const ingamePerms = permsEntries.filter(([id]) => id.startsWith('players.') || id.startsWith('menu.'));
@@ -296,8 +297,9 @@ export default function AdminsPage() {
                                             <Badge variant="outline">All Servers</Badge>
                                         ) : (
                                             adm.allowedServers.map((s) => (
-                                                <Badge key={s} variant="outline" className="font-mono text-xs">
-                                                    /s/{s}
+                                                <Badge key={s} variant="outline" className="text-xs gap-1">
+                                                    <span>{serverNameBySlug.get(s) ?? s}</span>
+                                                    <span className="font-mono text-muted-foreground">/s/{s}</span>
                                                 </Badge>
                                             ))
                                         )}
@@ -319,7 +321,7 @@ export default function AdminsPage() {
                                         ) : (
                                             <span>
                                                 Base: {adm.permissions.includes('all_permissions') ? 'All Permissions' : `${adm.permissions.length} permission(s)`}
-                                                {overrideKeys.length > 0 && ` • Custom overrides on: ${overrideKeys.join(', ')}`}
+                                                {overrideKeys.length > 0 && ` • Custom overrides on: ${overrideKeys.map((k) => serverNameBySlug.get(k) ?? k).join(', ')}`}
                                             </span>
                                         )}
                                     </div>
@@ -432,7 +434,8 @@ export default function AdminsPage() {
                                     const hasOverride = Array.isArray(formServerPerms[srv.slug]);
                                     return (
                                         <TabsTrigger key={srv.slug} value={srv.slug} className="gap-1.5">
-                                            <span>/s/{srv.slug}</span>
+                                            <span>{srv.name}</span>
+                                            <span className="text-[11px] font-mono text-muted-foreground">/s/{srv.slug}</span>
                                             {hasOverride && <span className="h-2 w-2 rounded-full bg-primary" />}
                                         </TabsTrigger>
                                     );
