@@ -11,6 +11,7 @@ import { Unit } from 'humanize-duration';
 import consoleFactory from '@lib/console';
 import { TimeCounter } from '@modules/Metrics/statsUtils';
 import { InitializedCtx } from '@modules/WebServer/ctxTypes';
+import { getActiveServerOrNull, runWithServer } from '@core/multiServer/context';
 const console = consoleFactory(modulename);
 
 //Helper
@@ -313,6 +314,7 @@ async function checkDiscordMember(
     }
 
     //Resolving member
+    const targetServer = getActiveServerOrNull();
     let errorTitle, errorMessage;
     try {
         const { isMember, memberRoles } = await txCore.discordBot.resolveMemberRoles(validIdsObject.discord);
@@ -328,10 +330,13 @@ async function checkDiscordMember(
     }
 
     //Prepare rejection message
+    const rejectionMessage = targetServer
+        ? runWithServer(targetServer, () => txConfig.whitelist.rejectionMessage)
+        : txConfig.whitelist.rejectionMessage;
     const reason = rejectMessageTemplate(
         errorTitle,
         `${errorMessage} <br>
-        ${prepCustomMessage(txConfig.whitelist.rejectionMessage)}`
+        ${prepCustomMessage(rejectionMessage)}`
     );
     return { allow: false, reason };
 }
@@ -367,11 +372,15 @@ async function checkDiscordRoles(
     }
 
     //Resolving member
+    const targetServer = getActiveServerOrNull();
     let errorTitle, errorMessage;
     try {
         const { isMember, memberRoles } = await txCore.discordBot.resolveMemberRoles(validIdsObject.discord);
         if (isMember) {
-            const matchingRole = txConfig.whitelist.discordRoles
+            const discordRoles = targetServer
+                ? runWithServer(targetServer, () => txConfig.whitelist.discordRoles)
+                : txConfig.whitelist.discordRoles;
+            const matchingRole = discordRoles
                 .find((requiredRole) => memberRoles?.includes(requiredRole));
             if (matchingRole) {
                 return { allow: true };
@@ -473,6 +482,7 @@ async function checkApprovedLicense(
 
     //Player is not whitelisted
     //Resolve player discord
+    const targetServer = getActiveServerOrNull();
     let discordTag, discordAvatar;
     if (validIdsObject.discord && txCore.discordBot.isClientReady) {
         try {
@@ -484,33 +494,37 @@ async function checkApprovedLicense(
 
     //Check if this player has an active wl request
     //NOTE: it could return multiple, but we are not dealing with it
-    let wlRequestId: string;
-    const requests = txCore.database.whitelist.findManyRequests({ license: validIdsObject.license });
-    if (requests.length) {
-        wlRequestId = requests[0].id; //just getting the first
-        txCore.database.whitelist.updateRequest(validIdsObject.license, {
-            playerDisplayName: displayName,
-            playerPureName: pureName,
-            discordTag,
-            discordAvatar,
-            tsLastAttempt: ts,
-        });
-    } else {
-        wlRequestId = txCore.database.whitelist.registerRequest({
-            license: validIdsObject.license,
-            playerDisplayName: displayName,
-            playerPureName: pureName,
-            discordTag,
-            discordAvatar,
-            tsLastAttempt: ts,
-        });
-        txCore.fxRunner.sendEvent('whitelistRequest', {
-            action: 'requested',
-            playerName: displayName,
-            requestId: wlRequestId,
-            license: validIdsObject.license,
-        });
-    }
+    const handleWlRequest = () => {
+        let wlRequestId: string;
+        const requests = txCore.database.whitelist.findManyRequests({ license: validIdsObject.license });
+        if (requests.length) {
+            wlRequestId = requests[0].id; //just getting the first
+            txCore.database.whitelist.updateRequest(validIdsObject.license, {
+                playerDisplayName: displayName,
+                playerPureName: pureName,
+                discordTag,
+                discordAvatar,
+                tsLastAttempt: ts,
+            });
+        } else {
+            wlRequestId = txCore.database.whitelist.registerRequest({
+                license: validIdsObject.license,
+                playerDisplayName: displayName,
+                playerPureName: pureName,
+                discordTag,
+                discordAvatar,
+                tsLastAttempt: ts,
+            });
+            txCore.fxRunner.sendEvent('whitelistRequest', {
+                action: 'requested',
+                playerName: displayName,
+                requestId: wlRequestId,
+                license: validIdsObject.license,
+            });
+        }
+        return wlRequestId;
+    };
+    const wlRequestId = targetServer ? runWithServer(targetServer, handleWlRequest) : handleWlRequest();
 
     //Prepare rejection message
     const reason = rejectMessageTemplate(

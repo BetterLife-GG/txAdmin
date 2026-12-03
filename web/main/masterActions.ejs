@@ -227,7 +227,10 @@
     (()=>{
         const generalBtnBackupDatabase = document.getElementById('general-btnBackupDatabase');
         generalBtnBackupDatabase.onclick = async () => {
-            window.location = 'masterActions/backupDatabase';
+            const activeServerSlug = new URLSearchParams(window.location.search).get('server');
+            window.location = activeServerSlug
+                ? `masterActions/backupDatabase?server=${encodeURIComponent(activeServerSlug)}`
+                : 'masterActions/backupDatabase';
         }
     })();
 

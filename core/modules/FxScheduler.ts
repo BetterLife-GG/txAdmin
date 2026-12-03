@@ -3,6 +3,8 @@ import { parseSchedule } from '@lib/misc';
 import consoleFactory from '@lib/console';
 import { SYM_SYSTEM_AUTHOR } from '@lib/symbols';
 import type { UpdateConfigKeySet } from './ConfigStore/utils';
+import { serverContextStorage } from '@core/multiServer/context';
+import type ServerInstance from '@core/multiServer/ServerInstance';
 const console = consoleFactory(modulename);
 
 
@@ -54,18 +56,26 @@ export default class FxScheduler {
     private nextTempSchedule: RestartInfo | false = false;
     private calculatedNextRestartMinuteFloorTs: number | false = false;
     private nextSkip: number | false = false;
+    private readonly ownerServer: ServerInstance | undefined;
 
     constructor() {
+        this.ownerServer = serverContextStorage.getStore();
         //Initial check to update status
         setImmediate(() => {
-            this.checkSchedule();
+            this.inServerContext(() => this.checkSchedule());
         });
 
         //Cron Function 
         this.timers.push(setInterval(() => {
-            this.checkSchedule();
-            txCore.webServer.webSocket.pushRefresh('status');
+            this.inServerContext(() => {
+                this.checkSchedule();
+                txCore.webServer.webSocket.pushRefresh('status');
+            });
         }, 60 * 1000));
+    }
+
+    private inServerContext<T>(fn: () => T): T {
+        return this.ownerServer ? this.ownerServer.runInContext(fn) : fn();
     }
 
 

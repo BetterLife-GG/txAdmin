@@ -7,6 +7,8 @@ import consoleFactory from '@lib/console';
 import { embedColors } from './discordHelpers';
 import { DiscordBotStatus } from '@shared/enums';
 import { UpdateConfigKeySet } from '@modules/ConfigStore/utils';
+import { serverContextStorage } from '@core/multiServer/context';
+import type ServerInstance from '@core/multiServer/ServerInstance';
 const console = consoleFactory(modulename);
 
 
@@ -64,26 +66,38 @@ export default class DiscordBot {
     #lastStatus = DiscordBotStatus.Disabled;
     #lastExplicitStatus = DiscordBotStatus.Disabled;
     public readonly timers: NodeJS.Timeout[] = [];
+    private readonly ownerServer: ServerInstance | undefined;
 
 
     constructor() {
+        this.ownerServer = serverContextStorage.getStore();
         setImmediate(() => {
-            if (txConfig.discordBot.enabled) {
-                this.startBot()?.catch((e) => { });
-            }
+            this.inServerContext(() => {
+                if (txConfig.discordBot.enabled) {
+                    this.startBot()?.catch((e) => { });
+                }
+            });
         });
 
         //Cron
         this.timers.push(setInterval(() => {
-            if (txConfig.discordBot.enabled) {
-                this.updateBotStatus().catch((e) => { });
-            }
+            this.inServerContext(() => {
+                if (txConfig.discordBot.enabled) {
+                    this.updateBotStatus().catch((e) => { });
+                }
+            });
         }, 60_000));
         //Not sure how often do we want to do this, or if we need to do this at all,
         //but previously this was indirectly refreshed every 5 seconds by the health monitor
         this.timers.push(setInterval(() => {
-            this.refreshWsStatus();
+            this.inServerContext(() => {
+                this.refreshWsStatus();
+            });
         }, 7500));
+    }
+
+    private inServerContext<T>(fn: () => T): T {
+        return this.ownerServer ? this.ownerServer.runInContext(fn) : fn();
     }
 
     public handleShutdown() {
@@ -203,19 +217,23 @@ export default class DiscordBot {
 
         //Updating bot activity
         try {
-            const serverClients = txCore.fxPlayerlist.onlineCount;
-            const serverMaxClients = txCore.cacheStore.get('fxsRuntime:maxClients') ?? '??';
-            const serverName = txConfig.general.serverName;
-            const message = `[${serverClients}/${serverMaxClients}] on ${serverName}`;
-            this.#client.user.setActivity(message, { type: ActivityType.Watching });
+            this.inServerContext(() => {
+                const serverClients = txCore.fxPlayerlist.onlineCount;
+                const serverMaxClients = txCore.cacheStore.get('fxsRuntime:maxClients') ?? '??';
+                const serverName = txConfig.general.serverName;
+                const message = `[${serverClients}/${serverMaxClients}] on ${serverName}`;
+                this.#client!.user!.setActivity(message, { type: ActivityType.Watching });
+            });
         } catch (error) {
             console.verbose.warn(`Failed to set bot activity: ${(error as Error).message}`);
         }
 
         //Updating server status embed
         try {
-            const oldChannelId = txCore.cacheStore.get('discord:status:channelId');
-            const oldMessageId = txCore.cacheStore.get('discord:status:messageId');
+            const { oldChannelId, oldMessageId } = this.inServerContext(() => ({
+                oldChannelId: txCore.cacheStore.get('discord:status:channelId'),
+                oldMessageId: txCore.cacheStore.get('discord:status:messageId'),
+            }));
 
             if (typeof oldChannelId === 'string' && typeof oldMessageId === 'string') {
                 const oldChannel = await this.#client.channels.fetch(oldChannelId);
@@ -223,7 +241,8 @@ export default class DiscordBot {
                 if (oldChannel.type !== ChannelType.GuildText && oldChannel.type !== ChannelType.GuildAnnouncement) {
                     throw new Error(`oldChannel is not guild text or announcement channel`);
                 }
-                await oldChannel.messages.edit(oldMessageId, generateStatusMessage());
+                const statusMsg = this.inServerContext(() => generateStatusMessage());
+                await oldChannel.messages.edit(oldMessageId, statusMsg);
             }
         } catch (error) {
             console.verbose.warn(`Failed to update status embed: ${(error as Error).message}`);
@@ -297,7 +316,7 @@ export default class DiscordBot {
 
 
             //Setup Ready listener
-            this.#client.on('ready', async () => {
+            this.#client.on('ready', () => this.inServerContext(async () => {
                 clearInterval(disallowedIntentsWatcherId);
                 if (!this.#client?.isReady() || !this.#client.user) throw new Error(`ready event while not being ready`);
 
@@ -380,21 +399,25 @@ export default class DiscordBot {
                 console.ok(successMsg);
                 this.refreshWsStatus();
                 return resolve(successMsg);
-            });
+            }));
 
             //Setup remaining event listeners
             this.#client.on('error', (error) => {
-                this.refreshWsStatus();
+                this.inServerContext(() => this.refreshWsStatus());
                 clearInterval(disallowedIntentsWatcherId);
                 console.error(`Error from Discord.js client: ${error.message}`);
                 return reject(error);
             });
             this.#client.on('resume', () => {
-                console.verbose.ok('Connection with Discord API server resumed');
-                this.updateBotStatus().catch((e) => { });
-                this.refreshWsStatus();
+                this.inServerContext(() => {
+                    console.verbose.ok('Connection with Discord API server resumed');
+                    this.updateBotStatus().catch((e) => { });
+                    this.refreshWsStatus();
+                });
             });
-            this.#client.on('interactionCreate', interactionCreateHandler);
+            this.#client.on('interactionCreate', (interaction) => {
+                this.inServerContext(() => interactionCreateHandler(interaction));
+            });
             // this.#client.on('debug', console.verbose.debug);
 
             //Start bot

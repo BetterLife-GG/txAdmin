@@ -10,6 +10,7 @@ import consoleFactory from '@lib/console';
 import recipeParser from '@core/deployer/recipeParser';
 import { validateTargetPath } from '@core/deployer/utils';
 import { TxConfigState } from '@shared/enums';
+import { getActiveServerOrNull, runWithServer } from '@core/multiServer/context';
 const console = consoleFactory(modulename);
 
 //Helper functions
@@ -332,6 +333,7 @@ async function handleSaveDeployerImport(ctx) {
     const recipeURL = ctx.request.body.recipeURL.trim();
     const targetPath = slash(path.normalize(ctx.request.body.targetPath + '/'));
     const deploymentID = ctx.request.body.deploymentID;
+    const targetServer = getActiveServerOrNull();
 
     //Get recipe
     let recipeText;
@@ -345,30 +347,34 @@ async function handleSaveDeployerImport(ctx) {
         return ctx.send({success: false, message: `Recipe download error: ${error.message}`});
     }
 
-    //Preparing & saving config
-    try {
-        txCore.configStore.saveConfigs({
-            general: { serverName },
-        }, ctx.admin.name);
-    } catch (error) {
-        console.warn(`[${ctx.admin.name}] Error changing global settings via setup stepper.`);
-        console.verbose.dir(error);
-        return ctx.send({
-            type: 'danger',
-            markdown: true,
-            message: `**Error saving the configuration file:** ${error.message}`
-        });
-    }
-    ctx.admin.logAction('Changing global settings via setup stepper and started Deployer.');
+    const finishSetup = () => {
+        //Preparing & saving config
+        try {
+            txCore.configStore.saveConfigs({
+                general: { serverName },
+            }, ctx.admin.name);
+        } catch (error) {
+            console.warn(`[${ctx.admin.name}] Error changing global settings via setup stepper.`);
+            console.verbose.dir(error);
+            return ctx.send({
+                type: 'danger',
+                markdown: true,
+                message: `**Error saving the configuration file:** ${error.message}`
+            });
+        }
+        ctx.admin.logAction('Changing global settings via setup stepper and started Deployer.');
 
-    //Start deployer (constructor will validate the recipe)
-    try {
-        txManager.startDeployer(recipeText, deploymentID, targetPath, isTrustedSource, {serverName});
-        txCore.webServer.webSocket.pushRefresh('status');
-    } catch (error) {
-        return ctx.send({success: false, message: error.message});
-    }
-    return ctx.send({success: true});
+        //Start deployer (constructor will validate the recipe)
+        try {
+            txManager.startDeployer(recipeText, deploymentID, targetPath, isTrustedSource, {serverName});
+            txCore.webServer.webSocket.pushRefresh('status');
+        } catch (error) {
+            return ctx.send({success: false, message: error.message});
+        }
+        return ctx.send({success: true});
+    };
+
+    return targetServer ? runWithServer(targetServer, finishSetup) : finishSetup();
 }
 
 

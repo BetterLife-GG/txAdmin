@@ -20,11 +20,11 @@ const dynamicSort = (prop) => {
         return result * sortOrder;
     };
 };
-const getResourceSubPath = (resPath) => {
+const getResourceSubPath = (resPath, serverDataPath) => {
     if (resPath.indexOf('system_resources') >= 0) return 'system_resources';
     if (!path.isAbsolute(resPath)) return resPath;
 
-    let serverDataPathArr = breakPath(`${txConfig.server.dataPath}/resources`);
+    let serverDataPathArr = breakPath(`${serverDataPath}/resources`);
     let resPathArr = breakPath(resPath);
     for (let i = 0; i < serverDataPathArr.length; i++) {
         if (isUndefined(resPathArr[i])) break;
@@ -47,6 +47,8 @@ const getResourceSubPath = (resPath) => {
  * @param {import('@modules/WebServer/ctxTypes').AuthedCtx} ctx
  */
 export default async function Resources(ctx) {
+    const targetFxResources = txCore.fxResources;
+    const targetDataPath = txConfig.server.dataPath;
     if (!txCore.fxRunner.child?.isAlive) {
         return ctx.utils.renderMessage(
             'The resources list is only available when the server is running.',
@@ -60,6 +62,7 @@ export default async function Resources(ctx) {
     - Check the <strong>Live Console</strong> for any errors which may indicate that some resource has a malformed <code>fxmanifest.lua</code> file.`;
 
     //Send command request
+    const cmdSentAt = Date.now();
     const cmdSuccess = txCore.fxRunner.sendCommand('txaReportResources', [], SYM_SYSTEM_AUTHOR);
     if (!cmdSuccess) {
         return ctx.utils.renderMessage(timeoutMessage);
@@ -70,14 +73,16 @@ export default async function Resources(ctx) {
     let tErrorTimer;
     const tList = new Promise((resolve, reject) => {
         tListTimer = setInterval(() => {
+            const report = targetFxResources.resourceReport;
             if (
-                txCore.fxResources.resourceReport
-                && (new Date() - txCore.fxResources.resourceReport.ts) <= 1000
-                && Array.isArray(txCore.fxResources.resourceReport.resources)
+                report
+                && report.ts
+                && report.ts.getTime() >= (cmdSentAt - 50)
+                && Array.isArray(report.resources)
             ) {
-                clearTimeout(tListTimer);
+                clearInterval(tListTimer);
                 clearTimeout(tErrorTimer);
-                const resGroups = processResources(txCore.fxResources.resourceReport.resources);
+                const resGroups = processResources(report.resources, targetDataPath);
                 const renderData = {
                     headerTitle: 'Resources',
                     resGroupsJS: JSON.stringify(resGroups),
@@ -86,15 +91,15 @@ export default async function Resources(ctx) {
                 };
                 resolve({ renderData });
             }
-        }, 100);
+        }, 50);
     });
 
     //Timer for timing out
     const tError = new Promise((resolve, reject) => {
         tErrorTimer = setTimeout(() => {
-            clearTimeout(tListTimer);
+            clearInterval(tListTimer);
             resolve({ renderMessage: timeoutMessage });
-        }, 1000);
+        }, 5000);
     });
 
     //Start race and give output
@@ -114,14 +119,14 @@ export default async function Resources(ctx) {
  * Returns the Processed Resource list.
  * @param {array} resList
  */
-function processResources(resList) {
+function processResources(resList, serverDataPath) {
     //Clean resource data and add it so an object separated by subpaths
     const resGroupList = {};
     resList.forEach((resource) => {
         if (isUndefined(resource.name) || isUndefined(resource.status) || isUndefined(resource.path) || resource.path === '') {
             return;
         }
-        const subPath = getResourceSubPath(resource.path);
+        const subPath = getResourceSubPath(resource.path, serverDataPath);
         const resData = {
             name: resource.name,
             divName: slug(resource.name),

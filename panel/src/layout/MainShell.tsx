@@ -25,6 +25,7 @@ import { Router } from 'wouter';
 import { SWRConfig } from 'swr';
 import {
     extractServerSlugFromPath,
+    getActiveServerSlug,
     persistActiveServerSlug,
     useActiveServerSlug,
     useServersList,
@@ -147,7 +148,7 @@ export default function MainShell() {
             openPlayerModal(e.data.ref);
         } else if (e.data.type === 'navigateToPage') {
             const href = e.data.href.startsWith('/') ? e.data.href : '/' + e.data.href;
-            const target = window.txConsts.isWebInterface ? `/s/${activeServerSlug}${href}` : href;
+            const target = window.txConsts.isWebInterface ? `/s/${getActiveServerSlug()}${href}` : href;
             setLocation(target);
         } else if (e.data.type === 'globalHotkey' && e.data.action === 'toggleLightMode') {
             toggleTheme();

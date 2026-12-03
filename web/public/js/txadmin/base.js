@@ -147,7 +147,13 @@ const txAdminAPI = ({type, url, data, dataType, timeout, success, error}) => {
     }
     success = success || (() => {});
     error = error || (() => {});
-    const headers = {'X-TxAdmin-CsrfToken': (csrfToken) ? csrfToken : 'not_set'}
+    const headers = {'X-TxAdmin-CsrfToken': (csrfToken) ? csrfToken : 'not_set'};
+    try {
+        const activeServerSlug = new URLSearchParams(window.location.search).get('server');
+        if (activeServerSlug) {
+            headers['X-TxAdmin-Server'] = activeServerSlug;
+        }
+    } catch {}
     // console.log(`txAdminAPI Req to: ${url}`);
     return $.ajax({type, url, timeout, data, dataType, contentType, success, error, headers});
 };

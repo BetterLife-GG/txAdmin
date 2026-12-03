@@ -6,6 +6,7 @@ import { parsePlayerId } from '@lib/player/idUtils';
 import { DatabaseWhitelistRequestsType } from '@modules/Database/databaseTypes';
 import consoleFactory from '@lib/console';
 import { AuthedCtx } from '@modules/WebServer/ctxTypes';
+import { getActiveServerOrNull, runWithServer } from '@core/multiServer/context';
 const console = consoleFactory(modulename);
 
 //Helper functions
@@ -55,6 +56,7 @@ async function handleApprovals(ctx: AuthedCtx, action: any): Promise<GenericApiR
     }
 
     if (action === 'add') {
+        const targetServer = getActiveServerOrNull();
         //Preparing player name/avatar
         let playerAvatar = null;
         let playerName = (idValue.length > 8)
@@ -69,25 +71,28 @@ async function handleApprovals(ctx: AuthedCtx, action: any): Promise<GenericApiR
         }
 
         //Registering approval
-        try {
-            txCore.database.whitelist.registerApproval({
-                identifier: idlowerCased,
-                playerName,
-                playerAvatar,
-                tsApproved: now(),
-                approvedBy: ctx.admin.name,
-            });
-            txCore.fxRunner.sendEvent('whitelistPreApproval', {
-                action: 'added',
-                identifier: idlowerCased,
-                playerName,
-                adminName: ctx.admin.name,
-            });
-        } catch (error) {
-            return { error: `Failed to save wl approval: ${(error as Error).message}` };
-        }
-        ctx.admin.logAction(`Added whitelist approval for ${playerName}.`);
-        return { success: true };
+        const registerApproval = () => {
+            try {
+                txCore.database.whitelist.registerApproval({
+                    identifier: idlowerCased,
+                    playerName,
+                    playerAvatar,
+                    tsApproved: now(),
+                    approvedBy: ctx.admin.name,
+                });
+                txCore.fxRunner.sendEvent('whitelistPreApproval', {
+                    action: 'added',
+                    identifier: idlowerCased,
+                    playerName,
+                    adminName: ctx.admin.name,
+                });
+            } catch (error) {
+                return { error: `Failed to save wl approval: ${(error as Error).message}` };
+            }
+            ctx.admin.logAction(`Added whitelist approval for ${playerName}.`);
+            return { success: true };
+        };
+        return targetServer ? runWithServer(targetServer, registerApproval) : registerApproval();
 
     } else if (action === 'remove') {
         try {
