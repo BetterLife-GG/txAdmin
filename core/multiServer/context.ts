@@ -161,6 +161,7 @@ export function installGlobalProxies() {
         },
     });
 
+    (globalThis as any).__txMultiServerInstalled = true;
     (globalThis as any).txCore = coreProxy;
     (globalThis as any).txConfig = configProxy;
     (globalThis as any).txManager = managerProxy;

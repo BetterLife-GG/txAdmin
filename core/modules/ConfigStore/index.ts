@@ -48,6 +48,7 @@ export default class ConfigStore /*does not extend TxModuleBase*/ {
     private unknownConfigs: ListOf<any>; //keeping so we can save it back
     private storedConfigs: PartialTxConfigs;
     private activeConfigs: TxConfigs;
+    public active!: TxConfigs;
     private changelog: ConfigChangelogEntry[] = [];
 
     constructor(profilePath: string = txEnv.profilePath) {
@@ -136,7 +137,10 @@ export default class ConfigStore /*does not extend TxModuleBase*/ {
     * Mirrors the #config object to the public deep frozen config object
     */
     private updatePublicConfig() {
-        (globalThis as any).txConfig = deepFreeze(cloneDeep(this.activeConfigs));
+        this.active = deepFreeze(cloneDeep(this.activeConfigs));
+        if (!(globalThis as any).__txMultiServerInstalled) {
+            (globalThis as any).txConfig = this.active;
+        }
     }
 
 
