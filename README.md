@@ -16,32 +16,34 @@
     </p>
 </p>
 
-## 🚀 Fork Features: Multi-Server, Discord OAuth2 & Enterprise Enhancements
+## 🚀 Fork Features: Single-Port Multi-Server, Per-Server Permissions, Lua Scheduler & Discord OAuth2
 
-This fork enhances **txAdmin** with seamless multi-server support, modern Discord OAuth2 authentication, reverse proxy real-IP resolution, and stability improvements for production FiveM / RedM clusters.
+This fork enhances **txAdmin** with native single-port multi-server orchestration, per-server admin permissions, global Discord OAuth2 authentication, programmatic Lua restart exports, and enterprise security hardening.
 
-### 🌟 What's New in This Fork:
+### 🌟 What's New in This Fork (`v8.1.2`):
 
-1. **Multi-Server Shared Data Architecture:**
-   - **Shared Player Database (`TXHOST_PLAYERS_DB_PATH`)**: Multiple txAdmin instances (e.g. `Main RP` and `CarDev / Testing`) target a unified `playersDB.json`. Bans, warnings, whitelist approvals, and player notes propagate across servers in real-time via live filesystem watchers and intelligent timestamp-based data merging (`mergeDatabases`).
-   - **Shared Admin Store (`TXHOST_ADMINS_FILE_PATH`)**: Point multiple servers to a single shared `admins.json`. Adding or updating admins on one panel syncs immediately across all instances without wiping manual or external edits.
-   - **Custom Profile Isolation (`TXHOST_PROFILE`)**: Independent configs, ports, and logs under isolated profile folders (`txData/main`, `txData/cardev`).
-   - **Persistent LuaCom Token (`TXHOST_LUACOM_TOKEN`)**: Support for fixed intercom tokens across server restarts.
+1. **Single-Port Multi-Server Architecture (`:40120` & `/s/:slug`):**
+   - **Unified Panel & Server Switcher**: Manage multiple FXServer instances from a single txAdmin web interface (`:40120`). Switch servers instantly from the top-bar switcher with live health status, player counts, and slot limits (`playerCount/maxClients`).
+   - **URL Slug Routing & Lifecycle Management (`/servers`)**: Every instance runs under `/s/<slug>/...` with isolated configs, logs, schedulers, Discord bots, and `roomName#serverSlug` WebSocket rooms. Create new profiles, import existing `txData` profiles, rename Display Names and URL slugs, set `customFxsPath`, toggle `autoStart`, or remove instances from the UI.
+   - **Shared vs Isolated Database Modes**: Choose per server between **Shared Database** (global bans, warns & allowlist across instances) or **Isolated Database** (`playersDB.json` per profile), while retaining env-based `TXHOST_PLAYERS_DB_PATH`, `TXHOST_ADMINS_FILE_PATH`, `TXHOST_PROFILE`, and `TXHOST_LUACOM_TOKEN` compatibility.
+   - **Clear Scope Separation**: Dedicated **Global** vs **Local** vs **Shared/Local DB** badges across the navbar, sidebar, Settings cards, Admins, and Global Settings (`txData/globalConfig.json`).
 
-2. **Discord OAuth2 Admin Login:**
-   - **One-Click Staff Login**: Dedicated "Login with Discord" button on the web panel.
-   - **Automatic Account Mapping**: Matches the administrator's Discord ID stored in `admins.json` (`discord:<ID>` or provider UID).
-   - **Web UI Configuration**: Configure `OAuth2 Client ID` and `OAuth2 Client Secret` directly in `txAdmin > Settings > Discord`.
-   - **Secure & Robust**: State-based CSRF protection, session expiration, and automatic admin Discord avatar caching.
+2. **Per-Server Admin Access & Global Discord OAuth2:**
+   - **Granular Multi-Server Permissions**: Restrict staff members to specific servers (`allowedServers`) or `*`, and configure optional **per-server permission overrides** on top of global Base Permissions—with server display names shown alongside `/s/<slug>` labels.
+   - **Global Discord OAuth2 Login**: Configure a single Discord Application (`Client ID` / `Client Secret`) globally in `System → Servers & Global` (redirect URI: `/login/discord/callback`), with state CSRF validation, automatic Discord avatar sync, and **7-day** persistent sessions for Discord and password logins.
 
-3. **Reverse Proxy & Cloudflare Real-IP Fix:**
-   - Automatic client real IP resolution via `CF-Connecting-IP`, `X-Real-IP`, or `X-Forwarded-For` with full IPv4 & IPv6 support (`net.isIP`).
-   - Fixes upstream bug where failed login attempts through Nginx / Cloudflare resulted in banning `127.0.0.1`, locking all users out of the panel.
+3. **Lua Restart Scheduler Exports & Events (`resource/sv_schedule.lua`):**
+   - Schedule, inspect, or cancel txAdmin server restarts directly from FXServer Lua resources (supports both coroutine return values and optional callbacks):
+     - `exports.monitor:scheduleRestart(time, reason, cb)` / `txAdmin:scheduleRestart`
+     - `exports.monitor:cancelRestart(reason, cb)` / `txAdmin:cancelRestart`
+     - `exports.monitor:getScheduledRestart(cb)` / `txAdmin:getScheduledRestart`
+     - `exports.monitor:restartServer(reason, cb)` / `txAdmin:restartServer`
+   - Includes `txaScheduleRestart` server console commands.
 
-4. **Reliability & Linux Fixes:**
-   - **Neutralized Prerelease Timebomb**: Removed the upstream hardcoded expiration cutoff in `core/boot/checkPreRelease.ts`.
-   - **Linux Case-Sensitivity Fixes**: Fixed import case sensitivity issues (`@modules/FxRunner`) preventing builds and runs on Linux servers.
-   - **Static Assets Fault-Tolerance**: Prevents fatal `ENOENT` webserver crashes when static asset directories are customized.
+4. **Security Hardening, Reverse Proxy & Linux Fixes:**
+   - **Security Hardening**: Privilege escalation guards across `allowedServers` and `serverPermissions`, strict `importProfileName` traversal & `customFxsPath` checks, `manage.servers`-only access to global OAuth secrets, and Zod request validation on multi-server endpoints.
+   - **Reverse Proxy Real-IP Resolution**: Supports `CF-Connecting-IP`, `X-Real-IP`, and `X-Forwarded-For` from trusted local reverse proxies (full IPv4/IPv6 support via `net.isIP`) to prevent rate-limiter lockouts without opening header spoofing.
+   - **Reliability & Linux Fixes**: Removed hardcoded prerelease expiration cutoff (`checkPreRelease.ts`), fixed Linux path case-sensitivity, static asset `ENOENT` fault-tolerance, and `AsyncLocalStorage` preservation across async HTTP health/metrics checks.
 
 📖 **Documentation:**
 - **[Multi-Server Architecture & Setup Guide](docs/multi-server.md)**
