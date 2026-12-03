@@ -38,7 +38,17 @@ export default async function AuthDiscordCallback(ctx: InitializedCtx) {
             errorCode: 'invalid_session',
         });
     }
-    if (redirectUri !== inboundSession.tmpOauthLoginCallbackUri) {
+    let parsedRedirect: URL;
+    try {
+        parsedRedirect = new URL(redirectUri);
+    } catch {
+        ctx.sessTools.destroy();
+        return ctx.send<ApiOauthCallbackErrorResp>({
+            errorTitle: 'Discord OAuth Error',
+            errorMessage: 'Invalid redirect URI.',
+        });
+    }
+    if (`${parsedRedirect.origin}${parsedRedirect.pathname}` !== inboundSession.tmpOauthLoginCallbackUri) {
         ctx.sessTools.destroy();
         return ctx.send<ApiOauthCallbackErrorResp>({
             errorTitle: 'Discord OAuth Error',
