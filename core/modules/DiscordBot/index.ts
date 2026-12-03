@@ -63,18 +63,10 @@ export default class DiscordBot {
     #lastGuildMembersCacheRefresh: number = 0; //ms
     #lastStatus = DiscordBotStatus.Disabled;
     #lastExplicitStatus = DiscordBotStatus.Disabled;
+    public readonly timers: NodeJS.Timeout[] = [];
 
 
     constructor() {
-        // FIXME: Hacky solution to fix the issue with disallowed intents
-        // Remove this when issue below is fixed 
-        // https://github.com/discordjs/discord.js/issues/9621
-        process.on('unhandledRejection', (error: Error) => {
-            if (error.message === 'Used disallowed intents') {
-                this.#lastDisallowedIntentsError = Date.now();
-            }
-        });
-
         setImmediate(() => {
             if (txConfig.discordBot.enabled) {
                 this.startBot()?.catch((e) => { });
@@ -82,16 +74,25 @@ export default class DiscordBot {
         });
 
         //Cron
-        setInterval(() => {
+        this.timers.push(setInterval(() => {
             if (txConfig.discordBot.enabled) {
                 this.updateBotStatus().catch((e) => { });
             }
-        }, 60_000);
+        }, 60_000));
         //Not sure how often do we want to do this, or if we need to do this at all,
         //but previously this was indirectly refreshed every 5 seconds by the health monitor
-        setInterval(() => {
+        this.timers.push(setInterval(() => {
             this.refreshWsStatus();
-        }, 7500);
+        }, 7500));
+    }
+
+    public handleShutdown() {
+        for (const iv of this.timers) {
+            clearInterval(iv);
+        }
+        try {
+            this.#client?.destroy();
+        } catch {}
     }
 
 

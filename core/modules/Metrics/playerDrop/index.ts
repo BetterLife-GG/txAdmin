@@ -28,7 +28,7 @@ const LOG_DATA_FILE_NAME = 'stats_playerDrop.json';
  * NOTE: PDL = PlayerDropLog
  */
 export default class PlayerDropMetrics {
-    private readonly logFilePath = `${txEnv.profilePath}/data/${LOG_DATA_FILE_NAME}`;
+    private readonly logFilePath: string;
     private eventLog: PDLHourlyType[] = [];
     private lastGameVersion: string | undefined;
     private lastServerVersion: string | undefined;
@@ -40,7 +40,8 @@ export default class PlayerDropMetrics {
         { noLeading: true }
     );
 
-    constructor() {
+    constructor(profilePath: string = txEnv.profilePath) {
+        this.logFilePath = `${profilePath}/data/${LOG_DATA_FILE_NAME}`;
         setImmediate(() => {
             this.loadEventLog();
         });

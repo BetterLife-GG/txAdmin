@@ -15,6 +15,7 @@ import { StrictMode, useEffect } from 'react';
 import { isMobile } from 'is-mobile';
 import { useAtomValue } from 'jotai';
 import { pageTitleWatcher } from './hooks/pages.ts';
+import { extractServerSlugFromPath, getActiveServerSlug } from './hooks/servers.ts';
 
 
 //If inside NUI, silence console.* calls to prevent confusion.
@@ -82,14 +83,17 @@ export function AuthContextSwitch() {
             //Replace the current URL with the redirect path if it exists and is valid
             const urlParams = new URLSearchParams(window.location.search);
             const redirectPath = urlParams.get('r');
+            const defaultTarget = window.txConsts.isWebInterface
+                ? `/s/${getActiveServerSlug()}/`
+                : '/';
             if (redirectPath) {
                 if (isValidRedirectPath(redirectPath)) {
                     window.history.replaceState(null, '', redirectPath);
                 } else {
-                    window.history.replaceState(null, '', '/');
+                    window.history.replaceState(null, '', defaultTarget);
                 }
-            } else if (isAuthRoute(window.location.pathname)) {
-                window.history.replaceState(null, '', '/');
+            } else if (isAuthRoute(window.location.pathname) || (window.txConsts.isWebInterface && !extractServerSlugFromPath(window.location.pathname) && window.location.pathname === '/')) {
+                window.history.replaceState(null, '', defaultTarget);
             }
         } else {
             //Unless the user is already in the auth pages, redirect to the login page

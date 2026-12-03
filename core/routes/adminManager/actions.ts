@@ -140,9 +140,16 @@ async function handleAdd(ctx: AuthedCtx) {
         permissions: permissions,
     };
 
+    const allowedServers = Array.isArray(ctx.request.body.allowedServers)
+        ? ctx.request.body.allowedServers.filter((x: unknown) => typeof x === 'string')
+        : ['*'];
+    const serverPermissions = (ctx.request.body.serverPermissions && typeof ctx.request.body.serverPermissions === 'object')
+        ? ctx.request.body.serverPermissions
+        : {};
+
     //Add admin and give output
     try {
-        await txCore.adminStore.addAdmin(name, citizenfxData, discordData, password, permissions);
+        await txCore.adminStore.addAdmin(name, citizenfxData, discordData, password, permissions, allowedServers, serverPermissions);
         ctx.admin.logAction(`Adding user '${name}' with ${JSON.stringify(changes)}`);
         return ctx.send({ type: 'showPassword', password });
     } catch (error) {
@@ -279,6 +286,13 @@ async function handleEdit(ctx: AuthedCtx) {
         changes.push(`Changed Discord ID from ${prevDiscordId} to ${discordData.identifier}.`);
     }
 
+    const allowedServers = Array.isArray(ctx.request.body.allowedServers)
+        ? ctx.request.body.allowedServers.filter((x: unknown) => typeof x === 'string')
+        : undefined;
+    const serverPermissions = (ctx.request.body.serverPermissions && typeof ctx.request.body.serverPermissions === 'object')
+        ? ctx.request.body.serverPermissions
+        : undefined;
+
     //Add admin and give output
     try {
         let logMessage = `Editing user '${name}'`;
@@ -287,7 +301,7 @@ async function handleEdit(ctx: AuthedCtx) {
         } else {
             logMessage += '. No changes were made.';
         }
-        await txCore.adminStore.editAdmin(name, null, citizenfxData, discordData, permissions);
+        await txCore.adminStore.editAdmin(name, null, citizenfxData, discordData, permissions, allowedServers, serverPermissions);
         ctx.admin.logAction(logMessage);
         return ctx.send({ type: 'success', refresh: true });
     } catch (error) {

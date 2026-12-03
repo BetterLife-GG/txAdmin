@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { openExternalLink } from '@/lib/navigation';
+import { getActiveServerSlug } from '@/hooks/servers';
 import { BookMarkedIcon, FileDownIcon, SearchIcon, Trash2Icon } from "lucide-react";
 import { useAdminPerms } from '@/hooks/auth';
 import { useLiveConsoleHistory } from '@/pages/LiveConsole/liveConsoleHooks';
@@ -177,7 +178,7 @@ export default function LiveConsoleFooter(props: LiveConsoleFooterProps) {
                     title="Download"
                     disabled={!props.isConnected}
                     onClick={() => {
-                        openExternalLink('/fxserver/downloadLog');
+                        openExternalLink(`/fxserver/downloadLog?server=${encodeURIComponent(getActiveServerSlug())}`);
                     }} />
             </div>
         </div>

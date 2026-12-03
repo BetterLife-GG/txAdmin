@@ -10,6 +10,10 @@ import type { ApiChangeIdentifiersReqSchema } from "@core/routes/authentication/
 export type ReactAuthDataType = {
     name: string;
     permissions: string[];
+    basePermissions?: string[];
+    allowedServers?: string[];
+    serverPermissions?: Record<string, string[]>;
+    activeServerSlug?: string;
     isMaster: boolean;
     isTempPassword: boolean;
     profilePicture?: string;

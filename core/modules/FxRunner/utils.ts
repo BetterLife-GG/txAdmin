@@ -94,24 +94,27 @@ export const mutableConvarConfigDependencies = [
 const txCoreEndpoint = txHostConfig.netInterface
     ? `${txHostConfig.netInterface}:${txHostConfig.txaPort}`
     : `127.0.0.1:${txHostConfig.txaPort}`;
-let osSpawnVars: OsSpawnVars;
-if (txEnv.isWindows) {
-    osSpawnVars = {
-        bin: `${txEnv.fxsPath}/FXServer.exe`,
-        args: [],
-    };
-} else {
-    const alpinePath = path.resolve(txEnv.fxsPath, '../../');
-    osSpawnVars = {
-        bin: `${alpinePath}/opt/cfx-server/ld-musl-x86_64.so.1`,
-        args: [
-            '--library-path', `${alpinePath}/usr/lib/v8/:${alpinePath}/lib/:${alpinePath}/usr/lib/`,
-            '--',
-            `${alpinePath}/opt/cfx-server/FXServer`,
-            '+set', 'citizen_dir', `${alpinePath}/opt/cfx-server/citizen/`,
-        ],
-    };
-}
+
+export const getOsSpawnVars = (fxsPathOverride?: string): OsSpawnVars => {
+    const targetFxsPath = fxsPathOverride ? fxsPathOverride.replace(/[\\/]+$/, '') : txEnv.fxsPath;
+    if (txEnv.isWindows) {
+        return {
+            bin: `${targetFxsPath}/FXServer.exe`,
+            args: [],
+        };
+    } else {
+        const alpinePath = path.resolve(targetFxsPath, '../../');
+        return {
+            bin: `${alpinePath}/opt/cfx-server/ld-musl-x86_64.so.1`,
+            args: [
+                '--library-path', `${alpinePath}/usr/lib/v8/:${alpinePath}/lib/:${alpinePath}/usr/lib/`,
+                '--',
+                `${alpinePath}/opt/cfx-server/FXServer`,
+                '+set', 'citizen_dir', `${alpinePath}/opt/cfx-server/citizen/`,
+            ],
+        };
+    }
+};
 
 type OsSpawnVars = {
     bin: string;
@@ -122,8 +125,13 @@ type OsSpawnVars = {
 /**
  * Returns the variables needed to spawn the server
  */
-export const getFxSpawnVariables = (): FxSpawnVariables => {
+export const getFxSpawnVariables = (options?: {
+    customFxsPath?: string;
+    luaComToken?: string;
+}): FxSpawnVariables => {
     if (!txConfig.server.dataPath) throw new Error('Missing server data path');
+    const osSpawnVars = getOsSpawnVars(options?.customFxsPath);
+    const luaComToken = options?.luaComToken ?? txCore.webServer.luaComToken;
 
     const cmdArgs = [
         ...osSpawnVars.args,
@@ -133,7 +141,7 @@ export const getFxSpawnVariables = (): FxSpawnVariables => {
         '+sets', 'txAdmin-version', txEnv.txaVersion,
         '+setr', 'txAdmin-menuEnabled', txConfig.gameFeatures.menuEnabled,
         '+set', 'txAdmin-luaComHost', txCoreEndpoint,
-        '+set', 'txAdmin-luaComToken', txCore.webServer.luaComToken,
+        '+set', 'txAdmin-luaComToken', luaComToken,
         '+set', 'txAdminServerMode', 'true', //Can't change this one due to fxserver code compatibility
         '+exec', txConfig.server.cfgPath,
     ].flat(2).map(String);
@@ -248,10 +256,12 @@ export const stringifyConsoleArgs = (args: (string | number | object)[]) => {
  * Copies the custom locale file from txData to the 'monitor' path, due to sandboxing.
  * FIXME: move to core/lib/fxserver/runtimeFiles.ts
  */
-export const setupCustomLocaleFile = async () => {
+export const setupCustomLocaleFile = async (customFxsPath?: string) => {
     if (txConfig.general.language !== 'custom') return;
     const srcPath = txCore.translator.customLocalePath;
-    const destRuntimePath = path.resolve(txEnv.txaPath, '.runtime');
+    const destRuntimePath = customFxsPath
+        ? path.resolve(customFxsPath, 'citizen', 'system_resources', 'monitor', '.runtime')
+        : path.resolve(txEnv.txaPath, '.runtime');
     const destFilePath = path.resolve(destRuntimePath, 'locale.json');
     try {
         await fsp.mkdir(destRuntimePath, { recursive: true });

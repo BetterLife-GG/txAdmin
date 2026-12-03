@@ -18,6 +18,7 @@ import { playerCountAtom } from "@/hooks/playerlist";
 import { useAccountModal } from "@/hooks/dialogs";
 import { LogoSquareGreen, LogoFullSquareGreen } from "@/components/Logos";
 import { NavLink } from "@/components/MainPageLink";
+import ServerSwitcher from "@/components/ServerSwitcher";
 
 
 function ServerTitle() {
@@ -176,20 +177,23 @@ export function Header() {
         <header className="sticky top-0 z-20 flex flex-col items-center justify-center
             border-b bg-card text-card-foreground border-card-background shadow-lg md:shadow-sm">
             <div className="h-14 lg:px-3 px-2 w-full max-w-[1920px] flex flex-row justify-between transition-all">
-                <div className="flex flex-row items-center flex-grow gap-5 mr-5">
-                    <div className="w-sidebar hidden xl:flex justify-center">
+                <div className="flex flex-row items-center flex-grow gap-2 sm:gap-3 mr-2 sm:mr-5 min-w-0">
+                    <div className="w-sidebar hidden xl:flex justify-center shrink-0">
                         <NavLink href="/">
                             {/* <h2 className="text-4xl font-bold text-pink-500 saturate-150">Option XYZ</h2> */}
                             <LogoFullSquareGreen className="h-9 hover:scale-105 hover:brightness-110" />
                         </NavLink>
                     </div>
-                    <NavLink href="/" className="hidden sm:max-xl:block">
+                    <NavLink href="/" className="hidden sm:max-xl:block shrink-0">
                         <LogoSquareGreen className="h-8 w-8 lg:h-10 lg:w-10 hover:scale-105 hover:brightness-110" />
                     </NavLink>
 
-                    <div className="lg:hidden">
-                        <ServerTitle />
-                    </div>
+                    <ServerSwitcher className="shrink-0" />
+                    {!window.txConsts.isWebInterface && (
+                        <div className="lg:hidden">
+                            <ServerTitle />
+                        </div>
+                    )}
                     <nav className="hidden lg:block flex-grow">
                         <DesktopNavbar />
                     </nav>

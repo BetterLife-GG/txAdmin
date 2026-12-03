@@ -129,6 +129,13 @@ export default function DesktopNavbar() {
                         <NavigationMenuContent className="flex flex-col gap-2 p-4 list-none">
                             <HeaderMenuLink
                                 className="w-36 justify-start"
+                                href="/servers"
+                                disabled={!hasPerm('manage.servers')}
+                            >
+                                Servers &amp; Global
+                            </HeaderMenuLink>
+                            <HeaderMenuLink
+                                className="w-36 justify-start"
                                 href="/system/master-actions"
                             >
                                 Master Actions

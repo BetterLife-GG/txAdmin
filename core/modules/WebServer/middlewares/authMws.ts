@@ -4,7 +4,18 @@ import { checkRequestAuth } from "../authLogic";
 import { ApiAuthErrorResp, ApiToastResp, GenericApiErrorResp } from "@shared/genericApiTypes";
 import { InitializedCtx } from '../ctxTypes';
 import { txHostConfig } from '@core/globalData';
+import { txGlobal } from '@core/multiServer/context';
 const console = consoleFactory(modulename);
+
+const isGlobalRoute = (pathname: string) => {
+    return (
+        pathname.startsWith('/auth/')
+        || pathname.startsWith('/servers')
+        || pathname.startsWith('/globalSettings')
+        || pathname.startsWith('/adminManager')
+        || pathname === '/legacy/adminManager'
+    );
+};
 
 const webLogoutPage = `<style>
 body {
@@ -100,9 +111,11 @@ export const hostAuthMw = async (ctx: InitializedCtx, next: Function) => {
  * FIXME: add isLocalAddress check?
  */
 export const intercomAuthMw = async (ctx: InitializedCtx, next: Function) => {
+    const token = ctx.request.body?.txAdminToken;
+    const matchedServer = typeof token === 'string' ? txGlobal.serverManager?.getByToken(token) : undefined;
     if (
-        typeof ctx.request.body?.txAdminToken !== 'string'
-        || ctx.request.body.txAdminToken !== txCore.webServer.luaComToken
+        typeof token !== 'string'
+        || (!matchedServer && token !== txCore.webServer.luaComToken)
     ) {
         return ctx.send({ error: 'invalid token' });
     }
@@ -127,6 +140,17 @@ export const webAuthMw = async (ctx: InitializedCtx, next: Function) => {
             console.verbose.warn(`Invalid session auth: ${authResult.rejectReason}`);
         }
         return ctx.send(webLogoutPage);
+    }
+
+    //Check per-server access
+    if (!isGlobalRoute(ctx.path)) {
+        const targetSlug = ctx.state?.explicitServerSlug ?? ctx.state?.serverInstance?.slug;
+        if (ctx.state?.explicitServerSlug && !txGlobal.serverManager?.getBySlug(ctx.state.explicitServerSlug)) {
+            return ctx.utils.renderMessage(`Server '${ctx.state.explicitServerSlug}' not found.`);
+        }
+        if (targetSlug && !authResult.admin.hasServerAccess(targetSlug)) {
+            return ctx.utils.renderMessage(`You do not have permission to access server '${targetSlug}'.`);
+        }
     }
 
     //Adding the admin to the context
@@ -175,6 +199,26 @@ export const apiAuthMw = async (ctx: InitializedCtx, next: Function) => {
                 type: 'error',
                 msg: msg,
                 error: msg
+            });
+        }
+    }
+
+    //Check per-server access
+    if (!isGlobalRoute(ctx.path)) {
+        const explicitSlug = ctx.state?.explicitServerSlug;
+        if (explicitSlug && !txGlobal.serverManager?.getBySlug(explicitSlug)) {
+            return sendTypedResp({
+                type: 'error',
+                msg: `Server '${explicitSlug}' not found.`,
+                error: `Server '${explicitSlug}' not found.`,
+            });
+        }
+        const targetSlug = explicitSlug ?? ctx.state?.serverInstance?.slug;
+        if (targetSlug && !authResult.admin.hasServerAccess(targetSlug)) {
+            return sendTypedResp({
+                type: 'error',
+                msg: `You do not have permission to access server '${targetSlug}'.`,
+                error: `You do not have permission to access server '${targetSlug}'.`,
             });
         }
     }

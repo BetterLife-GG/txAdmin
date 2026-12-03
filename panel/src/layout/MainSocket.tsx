@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { getSocket } from '@/lib/utils';
 import { useExpireAuthData, useSetAuthData } from '@/hooks/auth';
 import { useSetGlobalStatus } from '@/hooks/status';
+import { useSetServersList } from '@/hooks/servers';
 import { useProcessUpdateAvailableEvent, useSetOfflineWarning } from '@/hooks/useWarningBar';
 import { useProcessPlayerlistEvents } from '@/hooks/playerlist';
 import { LogoutReasonHash } from '@/pages/auth/Login';
@@ -17,6 +18,7 @@ export default function MainSocket() {
     const socketStateChangeCounter = useRef(0);
     const setIsSocketOffline = useSetOfflineWarning();
     const setGlobalStatus = useSetGlobalStatus();
+    const setServersList = useSetServersList();
     const processPlayerlistEvents = useProcessPlayerlistEvents();
     const processUpdateAvailableEvent = useProcessUpdateAvailableEvent();
 
@@ -66,6 +68,9 @@ export default function MainSocket() {
         socket.on('updateAuthData', function (authData) {
             console.warn('Got updateAuthData from websocket', authData);
             setAuthData(authData);
+        });
+        socket.on('serverList', function (servers) {
+            setServersList(servers);
         });
 
         return () => {

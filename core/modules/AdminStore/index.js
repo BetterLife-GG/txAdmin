@@ -43,6 +43,7 @@ export default class AdminStore {
         this.adminsFileHash = null;
         this.admins = null;
         this.refreshRoutine = null;
+        this.adminPictures = new Map();
 
         //Not alphabetical order, but that's fine
         //FIXME: move to a separate file
@@ -53,6 +54,7 @@ export default class AdminStore {
         this.registeredPermissions = {
             'all_permissions': 'All Permissions',
             'manage.admins': 'Manage Admins', //will enable the "set admin" button in the player modal
+            'manage.servers': 'Manage Servers & Global Settings',
             'settings.view': 'Settings: View (no tokens)',
             'settings.write': 'Settings: Change',
             'console.view': 'Console: View',
@@ -240,8 +242,34 @@ export default class AdminStore {
                 master: user.master,
                 providers: user.providers,
                 permissions: user.permissions,
+                allowedServers: Array.isArray(user.allowedServers) ? user.allowedServers : ['*'],
+                serverPermissions: (user.serverPermissions && typeof user.serverPermissions === 'object') ? user.serverPermissions : {},
             };
         });
+    }
+
+    setAdminPicture(name, url) {
+        if (!name || !url) return;
+        this.adminPictures.set(name.toLowerCase(), url);
+        try {
+            const defCache = txGlobal?.serverManager?.getDefaultServer()?.cacheStore ?? txCore?.cacheStore;
+            defCache?.set(`admin:picture:${name}`, url);
+        } catch {}
+    }
+
+    getAdminPicture(name) {
+        if (!name) return undefined;
+        const mem = this.adminPictures.get(name.toLowerCase());
+        if (typeof mem === 'string') return mem;
+        try {
+            const defCache = txGlobal?.serverManager?.getDefaultServer()?.cacheStore ?? txCore?.cacheStore;
+            const cached = defCache?.get(`admin:picture:${name}`);
+            if (typeof cached === 'string') {
+                this.adminPictures.set(name.toLowerCase(), cached);
+                return cached;
+            }
+        } catch {}
+        return undefined;
     }
 
 
@@ -373,7 +401,7 @@ export default class AdminStore {
      * @param {string} password
      * @param {array} permissions
      */
-    async addAdmin(name, citizenfxData, discordData, password, permissions) {
+    async addAdmin(name, citizenfxData, discordData, password, permissions, allowedServers = ['*'], serverPermissions = {}) {
         if (this.admins == false) throw new Error('Admins not set');
 
         //Check if username is already taken
@@ -388,6 +416,8 @@ export default class AdminStore {
             password_temporary: true,
             providers: {},
             permissions,
+            allowedServers: Array.isArray(allowedServers) && allowedServers.length ? allowedServers : ['*'],
+            serverPermissions: (serverPermissions && typeof serverPermissions === 'object') ? serverPermissions : {},
         };
 
         //Check if provider uid already taken and inserting into admin object
@@ -429,7 +459,7 @@ export default class AdminStore {
      * @param {object|false} [discordData] or false
      * @param {string[]} [permissions]
      */
-    async editAdmin(name, password, citizenfxData, discordData, permissions) {
+    async editAdmin(name, password, citizenfxData, discordData, permissions, allowedServers, serverPermissions) {
         if (this.admins == false) throw new Error('Admins not set');
 
         //Find admin index
@@ -467,6 +497,12 @@ export default class AdminStore {
             }
         }
         if (typeof permissions !== 'undefined') this.admins[adminIndex].permissions = permissions;
+        if (typeof allowedServers !== 'undefined') {
+            this.admins[adminIndex].allowedServers = Array.isArray(allowedServers) && allowedServers.length ? allowedServers : ['*'];
+        }
+        if (typeof serverPermissions !== 'undefined') {
+            this.admins[adminIndex].serverPermissions = (serverPermissions && typeof serverPermissions === 'object') ? serverPermissions : {};
+        }
 
         //Prevent race condition, will allow the session to be updated before refreshing socket.io
         //sessions which will cause reauth and closing of the temp password modal on first access
@@ -637,25 +673,30 @@ export default class AdminStore {
      */
     async refreshOnlineAdmins() {
         //Refresh auth of all admins connected to socket.io
-        txCore.webServer.webSocket.reCheckAdminAuths().catch((e) => { });
+        txGlobal.webServer?.webSocket?.reCheckAdminAuths().catch((e) => { });
 
         try {
             //Getting all admin identifiers
-            //FIXME: use getAdminsIdentifiers() instead
-            const adminIDs = this.admins.reduce((ids, adm) => {
+            const adminIDs = (this.admins || []).reduce((ids, adm) => {
                 const adminIDs = Object.keys(adm.providers).map((pName) => adm.providers[pName].identifier);
                 return ids.concat(adminIDs);
             }, []);
 
-            //Finding online admins
-            const onlineIDs = [];
-            const { idsFound } = txCore.fxPlayerlist.getAssociatedOnlineNetIds(adminIDs);
-            for (const netid of idsFound.map(x => x[1])) {
-                if (!onlineIDs.includes(netid)) {
-                    onlineIDs.push(netid);
-                }
+            const servers = txGlobal.serverManager?.getAllServers() ?? [];
+            for (const srv of servers) {
+                srv.runInContext(() => {
+                    try {
+                        const onlineIDs = [];
+                        const { idsFound } = srv.fxPlayerlist.getAssociatedOnlineNetIds(adminIDs);
+                        for (const netid of idsFound.map(x => x[1])) {
+                            if (!onlineIDs.includes(netid)) {
+                                onlineIDs.push(netid);
+                            }
+                        }
+                        srv.fxRunner.sendEvent('adminsUpdated', onlineIDs);
+                    } catch {}
+                });
             }
-            txCore.fxRunner.sendEvent('adminsUpdated', onlineIDs);
         } catch (error) {
             console.verbose.error('Failed to refreshOnlineAdmins() with error:');
             console.verbose.dir(error);

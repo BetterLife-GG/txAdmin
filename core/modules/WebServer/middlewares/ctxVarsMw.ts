@@ -6,6 +6,7 @@ const console = consoleFactory(modulename);
 import { Next } from "koa";
 import { CtxWithSession } from '../ctxTypes';
 import { isIpAddressLocal } from '@lib/host/isIpAddressLocal';
+import { txGlobal } from '@core/multiServer/context';
 
 //The custom tx-related vars set to the ctx
 export type CtxTxVars = {
@@ -41,7 +42,7 @@ const ctxVarsMw = (ctx: CtxWithSession, next: Next) => {
     if (
         typeof ctx.headers['x-txadmin-identifiers'] === 'string'
         && typeof ctx.headers['x-txadmin-token'] === 'string'
-        && ctx.headers['x-txadmin-token'] === txCore.webServer.luaComToken
+        && Boolean(txGlobal.serverManager?.getByToken(ctx.headers['x-txadmin-token'] as string))
         && txVars.isLocalRequest
     ) {
         const ipIdentifier = ctx.headers['x-txadmin-identifiers']

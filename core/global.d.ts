@@ -24,6 +24,9 @@ declare const txCore: TxCoreType;
 declare type TxManagerType = import('./txManager').TxManagerType;
 declare const txManager: TxManagerType;
 
+declare type TxGlobalRegistry = import('./multiServer/context').TxGlobalRegistry;
+declare const txGlobal: TxGlobalRegistry;
+
 declare type TxConsole = import('./lib/console').TxConsole;
 declare namespace globalThis {
     interface Console extends TxConsole { }

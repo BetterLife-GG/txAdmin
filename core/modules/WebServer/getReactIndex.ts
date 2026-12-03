@@ -8,6 +8,7 @@ import consts from "@shared/consts";
 import consoleFactory from '@lib/console';
 import { AuthedAdminType, checkRequestAuth } from "./authLogic";
 import { isString } from "@modules/CacheStore";
+import { getActiveServerOrNull, txGlobal } from "@core/multiServer/context";
 import {
     escapeHtmlAttribute,
     escapeHtmlRawText,
@@ -86,6 +87,22 @@ export default async function getReactIndex(ctx: CtxWithVars | AuthedCtx) {
         authedAdmin = authResult.admin;
     }
 
+    //Resolve accessible servers and active server slug for UI
+    const accessibleServers = authedAdmin
+        ? txGlobal.serverManager.getServerSummaries(authedAdmin)
+        : [];
+    const requestedSlug = ctx.state?.explicitServerSlug;
+    let activeServer = (requestedSlug && authedAdmin && authedAdmin.hasServerAccess(requestedSlug))
+        ? txGlobal.serverManager.getBySlug(requestedSlug)
+        : undefined;
+    if (!activeServer && accessibleServers.length > 0) {
+        activeServer = txGlobal.serverManager.getBySlug(accessibleServers[0].slug);
+    }
+    if (!activeServer) {
+        activeServer = getActiveServerOrNull() ?? undefined;
+    }
+    const activeServerSlug = activeServer?.slug ?? txGlobal.serverManager.getDefaultSlug();
+
     //Preparing vars
     const basePath = (ctx.txVars.isWebInterface) ? '/' : consts.nuiWebpipePath;
     const injectedConsts: InjectedTxConsts = {
@@ -105,16 +122,18 @@ export default async function getReactIndex(ctx: CtxWithVars | AuthedCtx) {
         providerName: txHostConfig.providerName,
         hostConfigSource: txHostConfig.sourceName,
         isDiscordAuthEnabled: Boolean(txConfig.discordBot?.oauthClientId && txConfig.discordBot?.oauthClientSecret),
+        activeServerSlug,
+        servers: accessibleServers,
 
         //Login page info
         server: {
-            name: txCore.cacheStore.getTyped('fxsRuntime:projectName', isString) ?? txConfig.general.serverName,
-            game: txCore.cacheStore.getTyped('fxsRuntime:gameName', isString),
-            icon: txCore.cacheStore.getTyped('fxsRuntime:iconFilename', isString),
+            name: activeServer?.cacheStore?.getTyped('fxsRuntime:projectName', isString) ?? activeServer?.configStore?.active?.general?.serverName ?? txConfig.general.serverName,
+            game: activeServer?.cacheStore?.getTyped('fxsRuntime:gameName', isString),
+            icon: activeServer?.cacheStore?.getTyped('fxsRuntime:iconFilename', isString),
         },
 
         //auth
-        preAuth: authedAdmin && authedAdmin.getAuthData(),
+        preAuth: authedAdmin && authedAdmin.getAuthData(activeServerSlug),
     };
 
     //Prepare placeholders

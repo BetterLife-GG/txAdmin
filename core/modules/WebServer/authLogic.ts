@@ -5,6 +5,7 @@ import consoleFactory from '@lib/console';
 import type { SessToolsType } from "./middlewares/sessionMws";
 import { ReactAuthDataType } from "@shared/authApiTypes";
 import { getDiscordAvatarUrl } from "@modules/AdminStore/providers/Discord";
+import { getActiveServerOrNull, txGlobal } from "@core/multiServer/context";
 const console = consoleFactory(modulename);
 
 
@@ -15,34 +16,71 @@ export class AuthedAdmin {
     public readonly name: string;
     public readonly isMaster: boolean;
     public readonly permissions: string[];
+    public readonly allowedServers: string[];
+    public readonly serverPermissions: Record<string, string[]>;
     public readonly isTempPassword: boolean;
     public readonly profilePicture: string | undefined;
     public readonly csrfToken?: string;
 
     constructor(vaultAdmin: any, csrfToken?: string) {
         this.name = vaultAdmin.name;
-        this.isMaster = vaultAdmin.master;
-        this.permissions = vaultAdmin.permissions;
+        this.isMaster = Boolean(vaultAdmin.master);
+        this.permissions = Array.isArray(vaultAdmin.permissions) ? vaultAdmin.permissions : [];
+        this.allowedServers = Array.isArray(vaultAdmin.allowedServers) && vaultAdmin.allowedServers.length
+            ? vaultAdmin.allowedServers
+            : ['*'];
+        this.serverPermissions = (vaultAdmin.serverPermissions && typeof vaultAdmin.serverPermissions === 'object')
+            ? vaultAdmin.serverPermissions
+            : {};
         this.isTempPassword = (typeof vaultAdmin.password_temporary !== 'undefined');
         this.csrfToken = csrfToken;
 
-        const cachedPfp = txCore.cacheStore.get(`admin:picture:${vaultAdmin.name}`);
+        const cachedPfp = txGlobal.adminStore?.getAdminPicture?.(vaultAdmin.name);
         if (typeof cachedPfp === 'string') {
             this.profilePicture = cachedPfp;
         } else if (vaultAdmin.providers?.discord?.id || vaultAdmin.providers?.discord?.identifier) {
             const rawDiscordId = String(vaultAdmin.providers.discord.id || vaultAdmin.providers.discord.identifier);
             const discordId = rawDiscordId.replace(/^discord:/, '');
             this.profilePicture = getDiscordAvatarUrl({ id: discordId });
-            if (txCore.discordBot?.isClientReady) {
-                txCore.discordBot.resolveMemberProfile(discordId).then((profile) => {
-                    if (profile?.avatar) {
-                        txCore.cacheStore.set(`admin:picture:${vaultAdmin.name}`, profile.avatar);
-                    }
-                }).catch(() => {});
-            }
+            txGlobal.adminStore?.setAdminPicture?.(vaultAdmin.name, this.profilePicture);
         } else {
             this.profilePicture = undefined;
         }
+    }
+
+    /**
+     * Checks if admin has access to a given server slug
+     */
+    public hasServerAccess(serverSlug?: string): boolean {
+        if (this.isMaster) return true;
+        if (!serverSlug) return true;
+        if (this.allowedServers.includes('*')) return true;
+        return this.allowedServers.includes(serverSlug);
+    }
+
+    /**
+     * Resolves effective permissions for the active or specified server
+     */
+    public getEffectivePermissions(serverSlug?: string): string[] {
+        if (this.isMaster) return ['all_permissions'];
+        const targetSlug = serverSlug ?? getActiveServerOrNull()?.slug;
+        if (targetSlug && !this.hasServerAccess(targetSlug)) {
+            return [];
+        }
+        if (targetSlug && Array.isArray(this.serverPermissions[targetSlug])) {
+            return this.serverPermissions[targetSlug];
+        }
+        return this.permissions;
+    }
+
+    /**
+     * Checks global permission (not scoped to server override)
+     */
+    public hasGlobalPermission(perm: string): boolean {
+        if (perm === 'master') return this.isMaster;
+        return this.isMaster
+            || this.permissions.includes('all_permissions')
+            || this.permissions.includes(perm);
     }
 
     /**
@@ -62,15 +100,19 @@ export class AuthedAdmin {
     /**
      * Returns if admin has permission or not - no message is printed
      */
-    hasPermission(perm: string): boolean {
+    hasPermission(perm: string, serverSlug?: string): boolean {
         try {
             if (perm === 'master') {
                 return this.isMaster;
             }
+            if (perm === 'manage.servers') {
+                return this.hasGlobalPermission(perm);
+            }
+            const effective = this.getEffectivePermissions(serverSlug);
             return (
                 this.isMaster
-                || this.permissions.includes('all_permissions')
-                || this.permissions.includes(perm)
+                || effective.includes('all_permissions')
+                || effective.includes(perm)
             );
         } catch (error) {
             console.verbose.warn(`Error validating permission '${perm}' denied.`);
@@ -81,8 +123,8 @@ export class AuthedAdmin {
     /**
      * Test for a permission and prints warn if test fails and verbose
      */
-    testPermission(perm: string, fromCtx: string): boolean {
-        if (!this.hasPermission(perm)) {
+    testPermission(perm: string, fromCtx: string, serverSlug?: string): boolean {
+        if (!this.hasPermission(perm, serverSlug)) {
             console.verbose.warn(`[${this.name}] Permission '${perm}' denied.`, fromCtx);
             return false;
         }
@@ -92,10 +134,15 @@ export class AuthedAdmin {
     /**
      * Returns the data used for the frontend or sv_admins.lua
      */
-    getAuthData(): ReactAuthDataType {
+    getAuthData(serverSlug?: string): ReactAuthDataType {
+        const targetSlug = serverSlug ?? getActiveServerOrNull()?.slug;
         return {
             name: this.name,
-            permissions: this.isMaster ? ['all_permissions'] : this.permissions,
+            permissions: this.getEffectivePermissions(targetSlug),
+            basePermissions: this.isMaster ? ['all_permissions'] : this.permissions,
+            allowedServers: this.isMaster ? ['*'] : this.allowedServers,
+            serverPermissions: this.isMaster ? {} : this.serverPermissions,
+            activeServerSlug: targetSlug,
             isMaster: this.isMaster,
             isTempPassword: this.isTempPassword,
             profilePicture: this.profilePicture,
@@ -255,8 +302,20 @@ export const nuiAuthLogic = (
     reqHeader: { [key: string]: unknown }
 ): AuthLogicReturnType => {
     try {
+        // Check missing headers
+        if (typeof reqHeader['x-txadmin-token'] !== 'string') {
+            return failResp('Invalid Request: token header');
+        }
+        if (typeof reqHeader['x-txadmin-identifiers'] !== 'string') {
+            return failResp('Invalid Request: identifiers header');
+        }
+
+        // Resolve target server by luaComToken
+        const token = reqHeader['x-txadmin-token'];
+        const targetServer = txGlobal.serverManager?.getByToken(token);
+        const hasValidToken = Boolean(targetServer) || token === txCore.webServer.luaComToken;
+
         // Check sus IPs
-        const hasValidToken = reqHeader['x-txadmin-token'] === txCore.webServer.luaComToken;
         if (
             !isLocalRequest
             && !txEnv.isZapHosting
@@ -267,28 +326,8 @@ export const nuiAuthLogic = (
             return failResp('Invalid Request: source');
         }
 
-        // DEBUG
-        // throw new Error('make sure you know what you are doing');
-        // return successResp(new AuthedAdmin({
-        //     name: 'tempadmin',
-        //     master: true,
-        //     permissions: ['all_permissions'],
-        //     password_temporary: false,
-        // }), undefined);
-
-        // Check missing headers
-        if (typeof reqHeader['x-txadmin-token'] !== 'string') {
-            return failResp('Invalid Request: token header');
-        }
-        if (typeof reqHeader['x-txadmin-identifiers'] !== 'string') {
-            return failResp('Invalid Request: identifiers header');
-        }
-
-        // Check token value
-        if (reqHeader['x-txadmin-token'] !== txCore.webServer.luaComToken) {
-            const expected = txCore.webServer.luaComToken;
-            const censoredExpected = expected.slice(0, 6) + '...' + expected.slice(-6);
-            console.verbose.warn(`NUI Auth Failed: token received '${reqHeader['x-txadmin-token']}' !== expected '${censoredExpected}'.`);
+        if (!hasValidToken) {
+            console.verbose.warn(`NUI Auth Failed: unrecognized luaComToken received.`);
             return failResp('Unauthorized: token value');
         }
 
@@ -301,16 +340,24 @@ export const nuiAuthLogic = (
         }
 
         // Searching for admin in AdminStore
-        const vaultAdmin = txCore.adminStore.getAdminByIdentifiers(identifiers);
+        const vaultAdmin = txGlobal.adminStore.getAdminByIdentifiers(identifiers);
         if (!vaultAdmin) {
-            if(!reqHeader['x-txadmin-identifiers'].includes('license:')) {
+            if (!reqHeader['x-txadmin-identifiers'].includes('license:')) {
                 return failResp('Unauthorized: you do not have a license identifier, which means the server probably has sv_lan enabled. Please disable sv_lan and restart the server to use the in-game menu.');
             } else {
                 //this one is handled differently in resource/menu/client/cl_base.lua
                 return failResp('nui_admin_not_found');
             }
         }
-        return successResp(vaultAdmin, undefined);
+
+        const authedAdmin = new AuthedAdmin(vaultAdmin, undefined);
+        if (targetServer && !authedAdmin.hasServerAccess(targetServer.slug)) {
+            return failResp('nui_admin_not_found');
+        }
+        return {
+            success: true,
+            admin: authedAdmin,
+        };
     } catch (error) {
         console.debug(`Error validating session data: ${(error as Error).message}`);
         return failResp('Error validating auth header');

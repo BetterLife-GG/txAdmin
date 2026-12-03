@@ -13,6 +13,8 @@ import ProcessManager, { ChildProcessStateInfo } from './ProcessManager';
 import handleFd3Messages from './handleFd3Messages';
 import ConsoleLineEnum from '@modules/Logger/FXServerLogger/ConsoleLineEnum';
 import { txHostConfig } from '@core/globalData';
+import { getActiveServerOrNull, runWithServer } from '@core/multiServer/context';
+import type ServerInstance from '@core/multiServer/ServerInstance';
 import path from 'node:path';
 const console = consoleFactory('FxRunner');
 const genMutex = customAlphabet(dict49, 5);
@@ -30,10 +32,15 @@ export default class FxRunner {
     static readonly configKeysWatched = [...mutableConvarConfigDependencies];
 
     public readonly history: ChildProcessStateInfo[] = [];
+    private readonly server: ServerInstance | null;
     private proc: ProcessManager | null = null;
     private isAwaitingShutdownNoticeDelay = false;
     private isAwaitingRestartSpawnDelay = false;
     private restartSpawnBackoffDelay = 0;
+
+    constructor(server?: ServerInstance) {
+        this.server = server ?? getActiveServerOrNull();
+    }
 
 
     //MARK: SIGNALS
@@ -127,8 +134,13 @@ export default class FxRunner {
         let fxSpawnVars;
         const newServerMutex = genMutex();
         try {
-            txCore.webServer.resetToken();
-            fxSpawnVars = getFxSpawnVariables();
+            const newToken = this.server
+                ? this.server.resetLuaComToken()
+                : (txCore.webServer.resetToken(), txCore.webServer.luaComToken);
+            fxSpawnVars = getFxSpawnVariables({
+                customFxsPath: this.server?.customFxsPath,
+                luaComToken: newToken,
+            });
             // debugPrintSpawnVars(fxSpawnVars); //DEBUG
         } catch (error) {
             const errMsg = `Error setting up spawn variables: ${(error as any).message}`;
@@ -136,7 +148,7 @@ export default class FxRunner {
             return errMsg;
         }
         try {
-            await setupCustomLocaleFile();
+            await setupCustomLocaleFile(this.server?.customFxsPath);
         } catch (error) {
             const errMsg = `Error copying custom locale: ${(error as any).message}`;
             console.error(errMsg);
@@ -211,31 +223,38 @@ export default class FxRunner {
             console.error(errMsg);
             return errMsg;
         }
+        const withCtx = <T extends (...args: any[]) => any>(fn: T): T => {
+            if (!this.server) return fn;
+            const srv = this.server;
+            return ((...args: any[]) => runWithServer(srv, () => fn(...args))) as T;
+        };
+
         this.proc = new ProcessManager(childProc, {
             mutex: newServerMutex,
             netEndpoint: netEndpointDetected,
-            onStatusUpdate: () => {
+            onStatusUpdate: withCtx(() => {
                 txCore.webServer.webSocket.pushRefresh('status');
-            }
+                txGlobal.serverManager?.pushServerListUpdate();
+            })
         });
         txCore.logger.fxserver.logFxserverSpawn(this.proc.pid.toString());
 
         //Setting up StdIO
         childProc.stdout.setEncoding('utf8');
-        childProc.stdout.on('data',
+        childProc.stdout.on('data', withCtx(
             txCore.logger.fxserver.writeFxsOutput.bind(
                 txCore.logger.fxserver,
                 ConsoleLineEnum.StdOut,
             ),
-        );
-        childProc.stderr.on('data',
+        ));
+        childProc.stderr.on('data', withCtx(
             txCore.logger.fxserver.writeFxsOutput.bind(
                 txCore.logger.fxserver,
                 ConsoleLineEnum.StdErr,
             ),
-        );
+        ));
         const jsoninPipe = childProc.stdio[3].pipe(StreamValues.withParser() as any);
-        jsoninPipe.on('data', handleFd3Messages.bind(null, newServerMutex));
+        jsoninPipe.on('data', withCtx(handleFd3Messages.bind(null, newServerMutex)));
 
         //_Almost_ don't care
         childProc.stdin.on('error', childProcessEventBlackHole);
@@ -372,7 +391,7 @@ export default class FxRunner {
     public async updateMutableConvars() {
         console.log('Updating FXServer ConVars.');
         try {
-            await setupCustomLocaleFile();
+            await setupCustomLocaleFile(this.server?.customFxsPath);
             const convarList = getMutableConvars(false);
             for (const [set, convar, value] of convarList) {
                 this.sendCommand(set, [convar, value], SYM_SYSTEM_AUTHOR);

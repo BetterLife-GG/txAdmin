@@ -6,8 +6,17 @@ import consoleFactory from '@lib/console';
 import type { DiagnosticsPageData } from '@shared/diagnosticsTypes';
 import type { GenericApiErrorResp } from '@shared/genericApiTypes';
 import type { QuantileArray } from '@modules/Metrics/statsUtils';
+import { getActiveServerOrNull } from '@core/multiServer/context';
 const console = consoleFactory(modulename);
-const cache = new MemCache<DiagnosticsPageData>(5);
+const cacheMap = new Map<string, MemCache<DiagnosticsPageData>>();
+const getServerCache = (slug: string) => {
+    let c = cacheMap.get(slug);
+    if (!c) {
+        c = new MemCache<DiagnosticsPageData>(5);
+        cacheMap.set(slug, c);
+    }
+    return c;
+};
 
 
 //Helpers
@@ -31,6 +40,8 @@ const perfQuantiles = (perfData: QuantileArray) => {
 export default async function GetDiagnosticsData(ctx: AuthedCtx) {
     const sendTypedResp = (data: DiagnosticsPageData | GenericApiErrorResp) => ctx.send(data);
 
+    const serverSlug = getActiveServerOrNull()?.slug ?? 'default';
+    const cache = getServerCache(serverSlug);
     const cachedData = cache.get();
     if (cachedData) return sendTypedResp(cachedData);
 
@@ -67,8 +78,8 @@ export default async function GetDiagnosticsData(ctx: AuthedCtx) {
             },
         },
         'Env Config': {
-            'FXServer': runtimeData.txEnv.fxsPath,
-            'Profile': runtimeData.txEnv.profilePath,
+            'FXServer': getActiveServerOrNull()?.customFxsPath ?? runtimeData.txEnv.fxsPath,
+            'Profile': getActiveServerOrNull()?.profilePath ?? runtimeData.txEnv.profilePath,
             'Defaults': runtimeData.txHostConfig.defaults.length > 0
                 ? runtimeData.txHostConfig.defaults.join(', ')
                 : '--',

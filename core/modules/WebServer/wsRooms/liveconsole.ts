@@ -2,10 +2,7 @@ import type { RoomType } from "../webSocket";
 import { AuthedAdminType } from "../authLogic";
 
 
-/**
- * The console room is responsible for the server live console page
- */
-export default {
+export const createLiveconsoleRoom = (): RoomType => ({
     permission: 'console.view',
     eventName: 'consoleData',
     cumulativeBuffer: true,
@@ -15,7 +12,7 @@ export default {
         consoleCommand: {
             permission: 'console.write',
             handler: (admin: AuthedAdminType, command: string) => {
-                if(typeof command !== 'string' || !command) return;
+                if (typeof command !== 'string' || !command) return;
                 const sanitized = command.replaceAll(/\n/g, ' ');
                 admin.logCommand(sanitized);
                 txCore.fxRunner.sendRawCommand(sanitized, admin.name);
@@ -24,7 +21,9 @@ export default {
                     command: sanitized,
                     author: admin.name,
                 });
-            }
+            },
         },
     },
-} satisfies RoomType;
+});
+
+export default createLiveconsoleRoom();

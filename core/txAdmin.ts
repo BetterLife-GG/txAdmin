@@ -1,9 +1,11 @@
-import consoleFactory from '@lib/console';
-import { getCoreProxy } from './boot/globalPlaceholder';
+import consoleFactory, { processStdioEnsureEol, setTTYTitle } from '@lib/console';
+import { getHostData } from '@lib/diagnostics';
+import quitProcess from '@lib/quitProcess';
+import { txEnv } from './globalData';
+import { startReadyWatcher } from './boot/startReadyWatcher';
 
-import TxManager from './txManager';
-import ConfigStore from '@modules/ConfigStore';
 import AdminStore from '@modules/AdminStore';
+import ConfigStore from '@modules/ConfigStore';
 import DiscordBot from '@modules/DiscordBot';
 import FxRunner from '@modules/FxRunner';
 import Logger from '@modules/Logger';
@@ -17,8 +19,12 @@ import FxPlayerlist from '@modules/FxPlayerlist';
 import Database from '@modules/Database';
 import CacheStore from '@modules/CacheStore';
 import UpdateChecker from '@modules/UpdateChecker';
-const console = consoleFactory();
 
+import { installGlobalProxies, txGlobal } from './multiServer/context';
+import GlobalConfigStore from './multiServer/globalConfig';
+import ServerManager from './multiServer/ServerManager';
+
+const console = consoleFactory();
 
 export type TxCoreType = {
     //Storage
@@ -41,78 +47,86 @@ export type TxCoreType = {
     translator: Translator;
     updateChecker: UpdateChecker;
     webServer: WebServer;
+};
+
+class GlobalTxManager {
+    private readonly moduleShutdownHandlers: (() => void | Promise<void>)[] = [];
+    public isShuttingDown = false;
+
+    constructor() {
+        process.on('SIGHUP', this.gracefulShutdown.bind(this));
+        process.on('SIGINT', this.gracefulShutdown.bind(this));
+        process.on('SIGTERM', this.gracefulShutdown.bind(this));
+
+        if (txEnv.setConsoleTitle) {
+            setInterval(() => {
+                const servers = txGlobal.serverManager?.getAllServers() ?? [];
+                const totalPlayers = servers.reduce((sum, srv) => sum + (srv.fxPlayerlist?.onlineCount ?? 0), 0);
+                if (servers.length > 1) {
+                    setTTYTitle(`(${totalPlayers} players / ${servers.length} servers) - txAdmin`);
+                } else {
+                    const srvName = servers[0]?.configStore?.active?.general?.serverName ?? 'txAdmin';
+                    setTTYTitle(`(${totalPlayers}) ${srvName} - txAdmin`);
+                }
+            }, 15000);
+        }
+
+        setTimeout(() => {
+            getHostData().catch(() => { });
+        }, 10_000);
+    }
+
+    public addShutdownHandler(handler: () => void | Promise<void>) {
+        this.moduleShutdownHandlers.push(handler);
+    }
+
+    public async gracefulShutdown(signal: NodeJS.Signals) {
+        if (this.isShuttingDown) {
+            processStdioEnsureEol();
+            console.warn(`Got ${signal} while already shutting down.`);
+            return;
+        }
+        console.warn(`Got ${signal}, shutting down...`);
+        this.isShuttingDown = true;
+
+        setTimeout(() => {
+            console.error(`Graceful shutdown timed out after 5s, forcing exit...`);
+            quitProcess(1);
+        }, 5000);
+
+        await Promise.allSettled([
+            txGlobal.serverManager?.shutdownAll(),
+            ...this.moduleShutdownHandlers.map((handler) => handler()),
+        ]);
+        console.verbose.debug(`All exit handlers finished, shutting down...`);
+        quitProcess(0);
+    }
 }
 
 export default function bootTxAdmin() {
-    /**
-     * MARK: Setting up Globals
-     */
-    //Initialize the global txCore object
-    const _txCore = {
-        configStore: new ConfigStore(),
-    } as TxCoreType;
+    // Install context-aware txCore / txConfig / txManager Proxies
+    installGlobalProxies();
 
-    //Setting up the global txCore object as a Proxy
-    (globalThis as any).txCore = getCoreProxy(_txCore);
+    // Global Config & Manager
+    const seedProfilePaths = ServerManager.discoverSeedProfilePaths();
+    txGlobal.globalConfig = new GlobalConfigStore(seedProfilePaths);
+    txGlobal.globalManager = new GlobalTxManager();
 
-    //Setting up & Validating txConfig
-    if (!txConfig || typeof txConfig !== 'object' || txConfig === null) {
-        throw new Error('txConfig is not defined');
-    }
+    // Global Modules
+    txGlobal.adminStore = new AdminStore();
+    txGlobal.globalManager.addShutdownHandler(() => txGlobal.adminStore.handleShutdown?.());
 
-    //Initialize the txManager
-    (globalThis as any).txManager = new TxManager();
+    // Multi-server manager + all configured server instances
+    txGlobal.serverManager = new ServerManager();
+    txGlobal.serverManager.bootAllServers();
 
+    // Shared UpdateChecker & WebServer (:40120)
+    txGlobal.updateChecker = new UpdateChecker();
+    txGlobal.webServer = new WebServer();
+    txGlobal.globalManager.addShutdownHandler(() => txGlobal.webServer.handleShutdown());
 
-    /**
-     * MARK: Booting Modules
-     */
-    //Helper function to start the modules & register callbacks
-    const startModule = <T>(Class: GenericTxModule<T>): T => {
-        const instance = new Class();
-        if(Array.isArray(Class.configKeysWatched) && Class.configKeysWatched.length > 0){
-            if(!('handleConfigUpdate' in instance) || typeof instance?.handleConfigUpdate !== 'function'){
-                throw new Error(`Module '${Class.name}' has configKeysWatched[] but no handleConfigUpdate()`);
-            }
-            _txCore.configStore.registerUpdateCallback(
-                Class.name,
-                Class.configKeysWatched,
-                instance.handleConfigUpdate.bind(instance),
-            );
-        }
-        if(instance?.handleShutdown) {
-            txManager.addShutdownHandler(instance.handleShutdown.bind(instance));
-        }
-        
-        return instance as T;
-    };
-
-    //High Priority (required for banner) 
-    _txCore.adminStore = startModule(AdminStore);
-    _txCore.webServer = startModule(WebServer);
-    _txCore.database = startModule(Database);
-
-    //Required for signalStartReady()
-    _txCore.fxMonitor = startModule(FxMonitor);
-    _txCore.discordBot = startModule(DiscordBot);
-    _txCore.logger = startModule(Logger);
-    _txCore.fxRunner = startModule(FxRunner);
-
-    //Low Priority
-    _txCore.translator = startModule(Translator);
-    _txCore.fxScheduler = startModule(FxScheduler);
-    _txCore.metrics = startModule(Metrics);
-    _txCore.fxResources = startModule(FxResources);
-    _txCore.fxPlayerlist = startModule(FxPlayerlist);
-    _txCore.cacheStore = startModule(CacheStore);
-
-    //Very Low Priority
-    _txCore.updateChecker = startModule(UpdateChecker);
-
-
-    /**
-     * MARK: Finalizing Boot
-     */
-    delete (globalThis as any).txCore;
-    (globalThis as any).txCore = _txCore;
+    // Start ready watcher & boot autoStart servers once HTTP & DBs are ready
+    startReadyWatcher(() => {
+        txGlobal.serverManager.signalAllServersStartReady();
+    });
 }

@@ -1,4 +1,14 @@
 import type { ReactAuthDataType } from "./authApiTypes";
+import type { ServerSummaryType } from "./multiServerTypes";
+
+export type {
+    ServerDbMode,
+    ServerSummaryType,
+    CreateServerReq,
+    UpdateServerReq,
+    GlobalConfigSettingsType,
+    AdminServerPermissionsMap,
+} from "./multiServerTypes";
 
 //Config stuff
 export type { TxConfigs, PartialTxConfigs } from "@core/modules/ConfigStore/schema";
@@ -50,6 +60,8 @@ export type InjectedTxConsts = {
     providerName: string | undefined;
     hostConfigSource: string;
     isDiscordAuthEnabled?: boolean;
+    activeServerSlug?: string;
+    servers?: ServerSummaryType[];
     server: {
         name: string;
         game: string | undefined;

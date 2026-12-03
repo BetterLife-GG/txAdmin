@@ -19,7 +19,7 @@ export default async function MasterActionsGet(ctx: AuthedCtx) {
         return ctx.utils.renderMessage('This functionality cannot be used by the in-game menu, please use the web version of txAdmin.');
     }
 
-    const dbPath = txHostConfig.playersDbPath ?? `${txEnv.profilePath}/data/playersDB.json`;
+    const dbPath = txCore.database?.dbPath ?? txHostConfig.playersDbPath ?? `${txEnv.profilePath}/data/playersDB.json`;
     let readFile;
     try {
         readFile = await fsp.readFile(dbPath);

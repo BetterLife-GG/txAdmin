@@ -2,6 +2,7 @@ const modulename = 'WebServer:AuthProviderCallback';
 import consoleFactory from '@lib/console';
 import { InitializedCtx } from '@modules/WebServer/ctxTypes';
 import { AuthedAdmin, CfxreSessAuthType } from '@modules/WebServer/authLogic';
+import { txGlobal } from '@core/multiServer/context';
 import { z } from 'zod';
 import { ApiOauthCallbackErrorResp, ApiOauthCallbackResp, ReactAuthDataType } from '@shared/authApiTypes';
 import { handleOauthCallback } from './oauthMethods';
@@ -70,14 +71,15 @@ export default async function AuthProviderCallback(ctx: InitializedCtx) {
 
         //If the user has a picture, save it to the cache
         if (userInfo.picture) {
-            txCore.cacheStore.set(`admin:picture:${vaultAdmin.name}`, userInfo.picture);
+            txCore.adminStore.setAdminPicture(vaultAdmin.name, userInfo.picture);
         }
 
         const authedAdmin = new AuthedAdmin(vaultAdmin, sessData.csrfToken);
+        const firstSlug = txGlobal.serverManager.getServerSummaries(authedAdmin)[0]?.slug;
         authedAdmin.logAction(`logged in from ${ctx.ip} via cfxre auth`);
         txCore.metrics.txRuntime.loginOrigins.count(ctx.txVars.hostType);
         txCore.metrics.txRuntime.loginMethods.count('citizenfx');
-        return ctx.send<ReactAuthDataType>(authedAdmin.getAuthData());
+        return ctx.send<ReactAuthDataType>(authedAdmin.getAuthData(firstSlug));
     } catch (error) {
         ctx.sessTools.destroy();
         console.verbose.error(`Failed to login: ${(error as Error).message}`);

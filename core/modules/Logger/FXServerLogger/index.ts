@@ -43,10 +43,11 @@ export default class FXServerLogger extends LoggerBase {
         };
         super(basePath, 'fxserver', lrDefaultOptions, lrProfileConfig);
 
-        setInterval(() => {
+        this.timers = [setInterval(() => {
             this.flushFileBuffer();
-        }, 5000);
+        }, 5000)];
     }
+    public readonly timers: NodeJS.Timeout[];
 
 
     /**

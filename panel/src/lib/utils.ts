@@ -3,6 +3,7 @@ import { twMerge } from "tailwind-merge";
 import { Socket, io } from "socket.io-client";
 import type { BanDurationType } from "@shared/otherTypes";
 import { ListenEventsMap } from "@shared/socketioTypes";
+import { getActiveServerSlug } from "@/hooks/servers";
 
 
 /**
@@ -47,6 +48,7 @@ export const getSocket = (rooms: string[] | string) => {
         query: {
             rooms,
             uiVersion: window.txConsts.txaVersion,
+            ...(window.txConsts.isWebInterface ? { server: getActiveServerSlug() } : {}),
         }
     };
 

@@ -108,17 +108,14 @@ const awaitDatabase = new Promise((resolve, reject) => {
     let interval: NodeJS.Timeout;
     const check = () => {
         counter++;
-        if (txCore.database && txCore.database.isReady) {
+        if (txGlobal.serverManager?.areAllDatabasesReady()) {
             clearInterval(interval);
             resolve(true);
         } else if (counter == tickLimit) {
             clearInterval(interval);
             interval = setInterval(check, 2500);
         } else if (counter > tickLimit) {
-            console.warn('The Database is taking too long to start:', {
-                module: !!txCore.database,
-                ready: !!txCore?.database?.isReady,
-            });
+            console.warn('The Database is taking too long to start.');
         }
     };
     interval = setInterval(check, 150);

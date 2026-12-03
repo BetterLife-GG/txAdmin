@@ -13,12 +13,13 @@ const console = consoleFactory(modulename);
  * Logger module that holds the scope-specific loggers and provides some utility functions.
  */
 export default class Logger {
-    private readonly basePath = `${txEnv.profilePath}/logs/`;
+    private readonly basePath: string;
     public readonly admin: AdminLogger;
     public readonly fxserver: FXServerLogger;
     public readonly server: ServerLogger;
 
-    constructor() {
+    constructor(profilePath: string = txEnv.profilePath) {
+        this.basePath = `${profilePath}/logs/`;
         this.admin = new AdminLogger(this.basePath, txConfig.logger.admin);
         this.fxserver = new FXServerLogger(this.basePath, txConfig.logger.fxserver);
         this.server = new ServerLogger(this.basePath, txConfig.logger.server);

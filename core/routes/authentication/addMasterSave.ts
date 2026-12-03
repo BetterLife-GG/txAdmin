@@ -70,7 +70,7 @@ export default async function AuthAddMasterSave(ctx: InitializedCtx) {
 
         //If the user has a picture, save it to the cache
         if (userInfo.picture) {
-            txCore.cacheStore.set(`admin:picture:${userInfo.name}`, userInfo.picture);
+            txCore.adminStore.setAdminPicture(userInfo.name, userInfo.picture);
         }
 
         //Setting session

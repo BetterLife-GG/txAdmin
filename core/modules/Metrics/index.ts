@@ -22,10 +22,10 @@ export default class Metrics {
     public readonly txRuntime: TxRuntimeMetrics;
     public readonly playerDrop: PlayerDropMetrics;
 
-    constructor() {
-        this.svRuntime = new SvRuntimeMetrics();
+    constructor(profilePath?: string) {
+        this.svRuntime = new SvRuntimeMetrics(profilePath);
         this.txRuntime = new TxRuntimeMetrics();
-        this.playerDrop = new PlayerDropMetrics();
+        this.playerDrop = new PlayerDropMetrics(profilePath);
     }
 
     /**

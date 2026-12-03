@@ -50,6 +50,7 @@ const getNextScheduled = (parsedSchedule: ParsedTime[]): RestartInfo => {
  */
 export default class FxScheduler {
     static readonly configKeysWatched = ['restarter.schedule'];
+    public readonly timers: NodeJS.Timeout[] = [];
     private nextTempSchedule: RestartInfo | false = false;
     private calculatedNextRestartMinuteFloorTs: number | false = false;
     private nextSkip: number | false = false;
@@ -61,10 +62,10 @@ export default class FxScheduler {
         });
 
         //Cron Function 
-        setInterval(() => {
+        this.timers.push(setInterval(() => {
             this.checkSchedule();
             txCore.webServer.webSocket.pushRefresh('status');
-        }, 60 * 1000);
+        }, 60 * 1000));
     }
 
 

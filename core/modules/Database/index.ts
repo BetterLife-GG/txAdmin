@@ -23,9 +23,10 @@ export default class Database {
     readonly whitelist: WhitelistDao;
     readonly stats: StatsDao;
     readonly cleanup: CleanupDao;
+    private readonly optimizerInterval: NodeJS.Timeout;
 
-    constructor() {
-        this.#db = new DbInstance();
+    constructor(customDbPath?: string) {
+        this.#db = new DbInstance(customDbPath);
         this.players = new PlayersDao(this.#db);
         this.actions = new ActionsDao(this.#db);
         this.whitelist = new WhitelistDao(this.#db);
@@ -34,12 +35,12 @@ export default class Database {
 
         //Database optimization cron function
         const optimizerTask = () => {
-            if(txManager.configState === TxConfigState.Ready) {
+            if (this.#db.isReady) {
                 this.cleanup.runDailyOptimizer();
             }
         }
         setTimeout(optimizerTask, 30_000);
-        setInterval(optimizerTask, 24 * 60 * 60_000);
+        this.optimizerInterval = setInterval(optimizerTask, 24 * 60 * 60_000);
     }
 
 
@@ -47,6 +48,7 @@ export default class Database {
      * Graceful shutdown handler - passing down to the db instance
      */
     public handleShutdown() {
+        clearInterval(this.optimizerInterval);
         this.#db.handleShutdown();
     }
 
@@ -63,6 +65,10 @@ export default class Database {
      */
     get fileSize() {
         return (this.#db.obj?.adapter as any)?.fileSize;
+    }
+
+    get dbPath() {
+        return this.#db.dbPath;
     }
 
 

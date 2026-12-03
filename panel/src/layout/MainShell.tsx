@@ -1,6 +1,6 @@
 import { useEventListener } from 'usehooks-ts';
 import MainRouter from "./MainRouter";
-import { useExpireAuthData } from '../hooks/auth';
+import { useCsrfToken, useExpireAuthData, useSetAuthData } from '../hooks/auth';
 import { Header } from './Header';
 import { ServerSidebar } from './ServerSidebar/ServerSidebar';
 import { PlayerlistSidebar } from './PlayerlistSidebar/PlayerlistSidebar';
@@ -18,18 +18,114 @@ import MainSocket from './MainSocket';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { useToggleTheme } from '@/hooks/theme';
 import { hotkeyEventListener } from '@/lib/hotkeyEventListener';
-import BreakpointDebugger from './BreakpointDebugger';
 import ActionModal from './ActionModal/ActionModal';
 import { useEffect } from 'react';
 import { actionModalUrlParam, useOpenActionModal } from '@/hooks/actionModal';
+import { Router } from 'wouter';
+import { SWRConfig } from 'swr';
+import {
+    extractServerSlugFromPath,
+    persistActiveServerSlug,
+    useActiveServerSlug,
+    useServersList,
+    useSetServersList,
+} from '@/hooks/servers';
+import type { ReactAuthDataType } from '@shared/authApiTypes';
+import type { ServerSummaryType } from '@shared/multiServerTypes';
 
 
 export default function MainShell() {
     const expireSession = useExpireAuthData();
+    const setAuthData = useSetAuthData();
+    const csrfToken = useCsrfToken();
     const openAccountModal = useOpenAccountModal();
     const openPlayerModal = useOpenPlayerModal();
     const openActionModal = useOpenActionModal();
     const toggleTheme = useToggleTheme();
+
+    const [activeServerSlug, setActiveServerSlug] = useActiveServerSlug();
+    const serversList = useServersList();
+    const setServersList = useSetServersList();
+
+    // Fetch accessible servers list on mount (needed right after login without full reload)
+    useEffect(() => {
+        if (!window.txConsts.isWebInterface || !csrfToken) return;
+        fetch('/servers', {
+            headers: {
+                'Accept': 'application/json',
+                'X-TxAdmin-CsrfToken': csrfToken,
+            },
+        })
+            .then((r) => r.json())
+            .then((data: { servers?: ServerSummaryType[]; logout?: boolean }) => {
+                if (data?.servers && Array.isArray(data.servers)) {
+                    setServersList(data.servers);
+                }
+            })
+            .catch(() => {});
+    }, [csrfToken]);
+
+    // Ensure URL has /s/<slug>/ prefix and activeServerSlug stays synced with URL + valid servers
+    useEffect(() => {
+        if (!window.txConsts.isWebInterface) return;
+
+        const syncUrlWithServer = async () => {
+            const validSlugs = new Set(serversList.map((s) => s.slug));
+            const pathSlug = extractServerSlugFromPath(window.location.pathname);
+
+            let targetSlug = activeServerSlug;
+            if (pathSlug) {
+                if (validSlugs.size === 0 || validSlugs.has(pathSlug)) {
+                    targetSlug = pathSlug;
+                } else {
+                    targetSlug = serversList[0]?.slug ?? 'default';
+                    const nextUrl = `/s/${targetSlug}/`;
+                    persistActiveServerSlug(targetSlug);
+                    setActiveServerSlug(targetSlug);
+                    window.history.replaceState(null, '', nextUrl);
+                    window.dispatchEvent(new PopStateEvent('popstate'));
+                    return;
+                }
+            } else {
+                if (validSlugs.size > 0 && !validSlugs.has(targetSlug)) {
+                    targetSlug = serversList[0].slug;
+                }
+                const subPath = window.location.pathname === '/' ? '/' : window.location.pathname;
+                const nextUrl = `/s/${targetSlug}${subPath}${window.location.search}${window.location.hash}`;
+                persistActiveServerSlug(targetSlug);
+                setActiveServerSlug(targetSlug);
+                window.history.replaceState(null, '', nextUrl);
+                window.dispatchEvent(new PopStateEvent('popstate'));
+            }
+
+            if (targetSlug !== activeServerSlug) {
+                persistActiveServerSlug(targetSlug);
+                setActiveServerSlug(targetSlug);
+                if (csrfToken) {
+                    try {
+                        const resp = await fetch('/auth/self', {
+                            headers: {
+                                'Accept': 'application/json',
+                                'X-TxAdmin-CsrfToken': csrfToken,
+                                'X-TxAdmin-Server': targetSlug,
+                            },
+                        });
+                        const data = await resp.json() as ReactAuthDataType & { logout?: boolean };
+                        if (data && !data.logout && data.name) {
+                            setAuthData(data);
+                        }
+                    } catch {}
+                }
+            }
+        };
+
+        syncUrlWithServer();
+        const onPopState = () => {
+            syncUrlWithServer();
+        };
+        window.addEventListener('popstate', onPopState);
+        return () => window.removeEventListener('popstate', onPopState);
+    }, [serversList, activeServerSlug, csrfToken]);
 
     //Listener for messages from child iframes (legacy routes) or other sources
     useEventListener('message', (e: TxMessageEvent) => {
@@ -40,7 +136,9 @@ export default function MainShell() {
         } else if (e.data.type === 'openPlayerModal') {
             openPlayerModal(e.data.ref);
         } else if (e.data.type === 'navigateToPage') {
-            setLocation(e.data.href);
+            const href = e.data.href.startsWith('/') ? e.data.href : '/' + e.data.href;
+            const target = window.txConsts.isWebInterface ? `/s/${activeServerSlug}${href}` : href;
+            setLocation(target);
         } else if (e.data.type === 'globalHotkey' && e.data.action === 'toggleLightMode') {
             toggleTheme();
         }
@@ -76,32 +174,32 @@ export default function MainShell() {
     //Listens to hotkeys (doesn't work if the focus is on an iframe)
     useEventListener('keydown', hotkeyEventListener);
 
-    return <>
-        <TooltipProvider delayDuration={300} disableHoverableContent={true}>
-            <Header />
-            <div className="md:px-3 min-h-full pt-[var(--page-pt)] pb-[var(--page-pb)] w-full max-w-[1920px] mx-auto flex flex-row gap-4">
-                <ServerSidebar />
-                <main className="flex flex-1 min-h-contentvh min-w-[360px]">
-                    <MainRouter />
-                </main>
-                {window.txConsts.isWebInterface && <PlayerlistSidebar />}
-            </div>
+    const routerBase = window.txConsts.isWebInterface ? `/s/${activeServerSlug}` : '';
 
-            <MainSheets />
-            <WarningBar />
-            <ConfirmDialog />
-            <PromptDialog />
-            <TxToaster />
-            <AccountDialog />
-            <PlayerModal />
-            <ActionModal />
-            <MainSocket />
-            {/* <BreakpointDebugger /> */}
+    return (
+        <Router base={routerBase}>
+            <SWRConfig key={`swr:${activeServerSlug}`} value={{ provider: () => new Map() }}>
+                <TooltipProvider delayDuration={300} disableHoverableContent={true}>
+                    <Header />
+                    <div className="md:px-3 min-h-full pt-[var(--page-pt)] pb-[var(--page-pb)] w-full max-w-[1920px] mx-auto flex flex-row gap-4">
+                        <ServerSidebar key={`sb:${activeServerSlug}`} />
+                        <main className="flex flex-1 min-h-contentvh min-w-[360px]">
+                            <MainRouter key={`mr:${activeServerSlug}`} />
+                        </main>
+                        {window.txConsts.isWebInterface && <PlayerlistSidebar key={`pl:${activeServerSlug}`} />}
+                    </div>
 
-            {/* 1080p monitor screen height indicator */}
-            {/* <div className="fixed inset-0 select-none pointer-events-none z-50">
-                <div className="mx-auto h-[932px] w-[1920px] border-b-[1px] border-red-500/50" />
-            </div> */}
-        </TooltipProvider>
-    </>;
+                    <MainSheets />
+                    <WarningBar />
+                    <ConfirmDialog />
+                    <PromptDialog />
+                    <TxToaster />
+                    <AccountDialog />
+                    <PlayerModal key={`pm:${activeServerSlug}`} />
+                    <ActionModal key={`am:${activeServerSlug}`} />
+                    <MainSocket key={`sock:${activeServerSlug}`} />
+                </TooltipProvider>
+            </SWRConfig>
+        </Router>
+    );
 }

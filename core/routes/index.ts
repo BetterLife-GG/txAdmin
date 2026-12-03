@@ -23,6 +23,18 @@ export { default as auth_changeIdentifiers } from './authentication/changeIdenti
 export { default as adminManager_page } from './adminManager/page.js';
 export { default as adminManager_getModal } from './adminManager/getModal';
 export { default as adminManager_actions } from './adminManager/actions';
+export { default as adminManager_list } from './adminManager/list';
+
+export {
+    listServers as multiServer_list,
+    createServer as multiServer_create,
+    updateServer as multiServer_update,
+    deleteServer as multiServer_delete,
+} from './multiServer/servers';
+export {
+    getGlobalSettings as multiServer_getGlobalSettings,
+    saveGlobalSettings as multiServer_saveGlobalSettings,
+} from './multiServer/globalSettings';
 
 export { default as cfgEditor_page } from './cfgEditor/get';
 export { default as cfgEditor_save } from './cfgEditor/save';

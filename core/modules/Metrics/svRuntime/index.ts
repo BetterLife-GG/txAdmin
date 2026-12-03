@@ -27,7 +27,8 @@ const LOG_DATA_FILE_NAME = 'stats_svRuntime.json';
  * Most of those will be displayed on the Dashboard.
  */
 export default class SvRuntimeMetrics {
-    private readonly logFilePath = `${txEnv.profilePath}/data/${LOG_DATA_FILE_NAME}`;
+    public readonly timers: NodeJS.Timeout[] = [];
+    private readonly logFilePath: string;
     private statsLog: SvRtLogType = [];
     private lastFxsMemory: number | undefined;
     private lastNodeMemory: SvRtNodeMemoryType | undefined;
@@ -44,18 +45,19 @@ export default class SvRuntimeMetrics {
         { noLeading: true }
     );
 
-    constructor() {
+    constructor(profilePath: string = txEnv.profilePath) {
+        this.logFilePath = `${profilePath}/data/${LOG_DATA_FILE_NAME}`;
         setImmediate(() => {
             this.loadStatsHistory();
         });
 
         //Cron functions
-        setInterval(() => {
+        this.timers.push(setInterval(() => {
             this.collectStats().catch((error) => {
                 console.verbose.warn('Error while collecting server stats.');
                 console.verbose.dir(error);
             });
-        }, 60 * 1000);
+        }, 60 * 1000));
     }
 
 

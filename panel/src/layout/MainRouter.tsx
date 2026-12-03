@@ -22,6 +22,8 @@ import SettingsPage from "@/pages/Settings/SettingsPage";
 import UnauthorizedPage from "@/pages/UnauthorizedPage";
 import DiagnosticsPage from "@/pages/Diagnostics/DiagnosticsPage";
 import AdvancedPage from "@/pages/AdvancedPage";
+import ServersPage from "@/pages/ServersPage";
+import AdminsPage from "@/pages/AdminsPage";
 
 
 type RouteType = {
@@ -56,7 +58,14 @@ const allRoutes: RouteType[] = [
     {
         path: '/admins',
         title: 'Admins',
-        Page: <Iframe legacyUrl="adminManager" />
+        permission: 'manage.admins',
+        Page: <AdminsPage />
+    },
+    {
+        path: '/servers',
+        title: 'Servers & Global Settings',
+        permission: 'manage.servers',
+        Page: <ServersPage />
     },
     {
         path: '/settings',

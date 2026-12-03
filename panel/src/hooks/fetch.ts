@@ -1,5 +1,6 @@
 import { txToast, validToastTypes } from "@/components/TxToaster";
 import { useCsrfToken, useExpireAuthData } from "@/hooks/auth";
+import { getActiveServerSlug } from "@/hooks/servers";
 import { msToShortDuration } from "@/lib/dateTime";
 import { useEffect, useRef } from "react";
 
@@ -62,6 +63,7 @@ export const useAuthedFetcher = () => {
                 ...defaultHeaders,
                 'User-Agent': headeruserAgent,
                 'X-TxAdmin-CsrfToken': csrfToken,
+                ...(window.txConsts.isWebInterface ? { 'X-TxAdmin-Server': getActiveServerSlug() } : {}),
             },
             body: fetchOpts.body ? JSON.stringify(fetchOpts.body) : undefined,
             signal: abortController?.signal,

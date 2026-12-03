@@ -1,4 +1,5 @@
 import { SYM_SYSTEM_AUTHOR } from "@lib/symbols";
+import { getActiveServerOrNull } from "@core/multiServer/context";
 import type { AdvancedCommandHandler } from "../runCommand";
 import { mdCodeBlock, parseFiniteIntString } from "@lib/misc";
 
@@ -23,11 +24,12 @@ const forceUpdateMutableConvars: AdvancedCommandHandler = async (ctx, args) => {
 
 
 const safelyRestartMonitorResource: AdvancedCommandHandler = (ctx, args) => {
+    const token = getActiveServerOrNull()?.luaComToken ?? txCore.webServer.luaComToken;
     const setCmdResult = txCore.fxRunner.sendCommand(
         'set',
         [
             'txAdmin-luaComToken',
-            txCore.webServer.luaComToken,
+            token,
         ],
         SYM_SYSTEM_AUTHOR
     );

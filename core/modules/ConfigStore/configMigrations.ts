@@ -14,11 +14,11 @@ const console = consoleFactory(modulename);
 /**
  * Saves a backup of the current config file
  */
-const saveBackupFile = (version: number) => {
+const saveBackupFile = (version: number, profilePath: string) => {
     const bkpFileName = `config.backup.v${version}.json`;
     fs.copyFileSync(
-        `${txEnv.profilePath}/config.json`,
-        `${txEnv.profilePath}/${bkpFileName}`,
+        `${profilePath}/config.json`,
+        `${profilePath}/${bkpFileName}`,
     );
     console.log(`A backup of your config file was saved as: ${chalkInversePad(bkpFileName)}`);
 }
@@ -27,7 +27,7 @@ const saveBackupFile = (version: number) => {
 /**
  * Migrates the old config file to the new schema
  */
-export const migrateConfigFile = (fileData: any): ConfigFileData => {
+export const migrateConfigFile = (fileData: any, profilePath: string = txEnv.profilePath): ConfigFileData => {
     const oldConfig = cloneDeep(fileData);
     let newConfig: ConfigFileData | undefined;
     let oldVersion: number | undefined;
@@ -46,7 +46,7 @@ export const migrateConfigFile = (fileData: any): ConfigFileData => {
             'you can move the updated "citizen/system_resources/monitor" folder',
             'to older FXserver artifact, replacing the old files.',
             `Alternatively, you can restore the v${fileData.version} backup on the folder below.`,
-            ['File Path', `${txEnv.profilePath}/config.json`],
+            ['File Path', `${profilePath}/config.json`],
         ]);
     }
     //The v1 is implicit, if explicit then it's a problem
@@ -76,7 +76,7 @@ export const migrateConfigFile = (fileData: any): ConfigFileData => {
 
     //Final check
     if (oldVersion && newConfig && newConfig.version === CONFIG_VERSION) {
-        saveBackupFile(oldVersion);
+        saveBackupFile(oldVersion, profilePath);
         return newConfig;
     } else {
         throw new Error(`Unknown file version: ${fileData.version}`);

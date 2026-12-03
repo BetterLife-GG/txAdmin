@@ -30,6 +30,7 @@ const jweHeader = {
  * NOTE: the register functions don't throw because we rather break stats than txAdmin itself
  */
 export default class TxRuntimeMetrics {
+    public readonly timers: NodeJS.Timeout[] = [];
     #publicKey: jose.KeyLike | undefined;
 
     #fxServerBootSeconds: number | false = false;
@@ -70,9 +71,9 @@ export default class TxRuntimeMetrics {
         }, 15_000);
 
         //Cron function
-        setInterval(() => {
+        this.timers.push(setInterval(() => {
             this.refreshHbData().catch((e) => { });
-        }, 60_000);
+        }, 60_000));
     }
 
 

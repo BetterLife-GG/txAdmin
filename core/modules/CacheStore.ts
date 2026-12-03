@@ -38,14 +38,15 @@ export default class CacheStore {
     ];
 
     private cache: CacheMap = new Map();
-    readonly cacheFilePath = `${txEnv.profilePath}/data/${CACHE_FILE_NAME}`;
+    readonly cacheFilePath: string;
     readonly throttledSaveCache = throttle(
         this.saveCache.bind(this),
         5000,
         { leading: false, trailing: true }
     );
 
-    constructor() {
+    constructor(profilePath: string = txEnv.profilePath) {
+        this.cacheFilePath = `${profilePath}/data/${CACHE_FILE_NAME}`;
         this.loadCachedData();
 
         //TODO: handle shutdown? copied from Metrics.svRuntime

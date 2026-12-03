@@ -181,23 +181,27 @@ export class DbInstance {
     lastWrite: number = 0;
     lastDiskMtime: number = 0;
     isReady: boolean = false;
+    private intervals: NodeJS.Timeout[] = [];
+    private watcher: fs.FSWatcher | null = null;
 
-    constructor() {
-        this.dbPath = txHostConfig.playersDbPath ?? `${txEnv.profilePath}/data/playersDB.json`;
-        this.backupPath = txHostConfig.playersDbPath
-            ? `${txHostConfig.playersDbPath}.backup.json`
-            : `${txEnv.profilePath}/data/playersDB.backup.json`;
+    constructor(customDbPath?: string) {
+        this.dbPath = customDbPath ?? txHostConfig.playersDbPath ?? `${txEnv.profilePath}/data/playersDB.json`;
+        this.backupPath = customDbPath
+            ? `${customDbPath}.backup.json`
+            : txHostConfig.playersDbPath
+                ? `${txHostConfig.playersDbPath}.backup.json`
+                : `${txEnv.profilePath}/data/playersDB.backup.json`;
 
         //Start database instance
         this.setupDatabase();
 
         //Cron functions
-        setInterval(() => {
+        this.intervals.push(setInterval(() => {
             this.checkWriteNeeded();
-        }, SAVE_CONFIG[SavePriority.HIGH].interval);
-        setInterval(() => {
+        }, SAVE_CONFIG[SavePriority.HIGH].interval));
+        this.intervals.push(setInterval(() => {
             this.backupDatabase();
-        }, SAVE_CONFIG[SavePriority.STANDBY].interval);
+        }, SAVE_CONFIG[SavePriority.STANDBY].interval));
     }
 
 
@@ -243,7 +247,7 @@ export class DbInstance {
 
             //If old database
             if (dbo.data.version !== DATABASE_VERSION) {
-                await this.backupDatabase(`${txEnv.profilePath}/data/playersDB.backup.v${dbo.data.version}.json`);
+                await this.backupDatabase(`${path.dirname(this.dbPath)}/playersDB.backup.v${dbo.data.version}.json`);
                 this.obj = await migrations(dbo);
             } else {
                 this.obj = dbo;
@@ -286,6 +290,7 @@ export class DbInstance {
                 watcher.on('error', (err) => {
                     console.verbose.warn(`playersDB watcher error: ${err.message}`);
                 });
+                this.watcher = watcher;
             } catch (watchErr) {
                 console.verbose.warn(`Could not set up fs.watch on playersDB directory: ${(watchErr as Error).message}`);
             }
@@ -324,6 +329,14 @@ export class DbInstance {
      * Writes the database to the disk if pending.
      */
     public handleShutdown() {
+        for (const iv of this.intervals) {
+            clearInterval(iv);
+        }
+        this.intervals = [];
+        try {
+            this.watcher?.close();
+            this.watcher = null;
+        } catch {}
         if (this.#writePending !== SavePriority.STANDBY) {
             this.writeDatabase();
         }
@@ -376,7 +389,9 @@ export class DbInstance {
             this.#writePending = SavePriority.STANDBY;
             this.lastWrite = timeStart;
             // console.verbose.debug(`DB file saved, took ${timeElapsed.milliseconds}ms.`);
-            txCore.metrics.txRuntime.databaseSaveTime.count(timeElapsed.milliseconds);
+            try {
+                txCore.metrics?.txRuntime?.databaseSaveTime?.count(timeElapsed.milliseconds);
+            } catch {}
         }
     }
 

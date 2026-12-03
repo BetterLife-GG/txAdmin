@@ -14,9 +14,11 @@ import { customAlphabet } from 'nanoid';
 import dict49 from 'nanoid-dictionary/nolookalikes';
 
 import { txDevEnv, txEnv, txHostConfig } from '@core/globalData';
+import { txGlobal } from '@core/multiServer/context';
 import router from './router';
 import consoleFactory from '@lib/console';
 import topLevelMw from './middlewares/topLevelMw';
+import serverContextMw from './middlewares/serverContextMw';
 import ctxVarsMw from './middlewares/ctxVarsMw';
 import ctxUtilsMw from './middlewares/ctxUtilsMw';
 import { SessionMemoryStorage, koaSessMw, socketioSessMw } from './middlewares/sessionMws';
@@ -126,6 +128,7 @@ export default class WebServer {
         this.sessionStore = new SessionMemoryStorage();
         this.app.use(cacheControlMw);
         this.app.use(koaSessMw(this.sessionCookieName, this.sessionStore));
+        this.app.use(serverContextMw);
         this.app.use(ctxVarsMw);
         this.app.use(ctxUtilsMw);
 
@@ -246,10 +249,10 @@ export default class WebServer {
 
             this.httpServer.listen(txHostConfig.txaPort, netInterface, async () => {
                 //Sanity check on globals, to _guarantee_ all routes will have access to them
-                if (!txCore || isProxy(txCore) || !txConfig || !txManager) {
+                if (!txGlobal?.adminStore || !txGlobal?.serverManager || !txConfig || !txManager) {
                     console.dir({
-                        txCore: Boolean(txCore),
-                        txCoreType: isProxy(txCore) ? 'proxy' : 'not proxy',
+                        adminStore: Boolean(txGlobal?.adminStore),
+                        serverManager: Boolean(txGlobal?.serverManager),
                         txConfig: Boolean(txConfig),
                         txManager: Boolean(txManager),
                     });

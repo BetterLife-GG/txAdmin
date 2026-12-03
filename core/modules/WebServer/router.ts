@@ -52,7 +52,16 @@ export default () => {
     router.get('/auth/getIdentifiers', apiAuthMw, routes.auth_getIdentifiers);
     router.post('/auth/changeIdentifiers', apiAuthMw, routes.auth_changeIdentifiers);
 
+    //Multi-Server & Global Settings
+    router.get('/servers', apiAuthMw, routes.multiServer_list);
+    router.post('/servers', apiAuthMw, routes.multiServer_create);
+    router.post('/servers/:slug/update', apiAuthMw, routes.multiServer_update);
+    router.post('/servers/:slug/delete', apiAuthMw, routes.multiServer_delete);
+    router.get('/globalSettings', apiAuthMw, routes.multiServer_getGlobalSettings);
+    router.post('/globalSettings', apiAuthMw, routes.multiServer_saveGlobalSettings);
+
     //Admin Manager
+    router.get('/adminManager/list', apiAuthMw, routes.adminManager_list);
     router.post('/adminManager/getModal/:modalType', webAuthMw, routes.adminManager_getModal);
     router.post('/adminManager/:action', apiAuthMw, routes.adminManager_actions);
 

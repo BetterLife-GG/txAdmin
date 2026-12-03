@@ -71,10 +71,10 @@ export default class ServerLogger extends LoggerBase {
         //stats stuff
         this.eventsPerMinute = new QuantileArray(24 * 60, 6 * 60); //max 1d, min 6h
         this.eventsThisMinute = 0;
-        setInterval(() => {
+        this.timers = [setInterval(() => {
             this.eventsPerMinute.count(this.eventsThisMinute);
             this.eventsThisMinute = 0;
-        }, 60_000);
+        }, 60_000)];
     }
 
 

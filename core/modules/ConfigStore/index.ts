@@ -41,15 +41,19 @@ export default class ConfigStore /*does not extend TxModuleBase*/ {
     }
 
     //Instance
-    private readonly changelogFilePath = `${txEnv.profilePath}/data/configChangelog.json`;
-    private readonly configFilePath = `${txEnv.profilePath}/config.json`;
+    public readonly profilePath: string;
+    private readonly changelogFilePath: string;
+    private readonly configFilePath: string;
     private readonly moduleRefreshCallbacks: RefreshConfigRegistry = []; //Modules are in boot order
     private unknownConfigs: ListOf<any>; //keeping so we can save it back
     private storedConfigs: PartialTxConfigs;
     private activeConfigs: TxConfigs;
     private changelog: ConfigChangelogEntry[] = [];
 
-    constructor() {
+    constructor(profilePath: string = txEnv.profilePath) {
+        this.profilePath = profilePath;
+        this.changelogFilePath = `${profilePath}/data/configChangelog.json`;
+        this.configFilePath = `${profilePath}/config.json`;
         //Load raw file
         //TODO: create a lock file to prevent starting twice the same config file?
         let fileRaw;
@@ -80,7 +84,7 @@ export default class ConfigStore /*does not extend TxModuleBase*/ {
         let fileMigrated = false;
         if (fileData?.version !== CONFIG_VERSION) {
             try {
-                fileData = migrateConfigFile(fileData);
+                fileData = migrateConfigFile(fileData, this.profilePath);
                 fileMigrated = true;
             } catch (error) {
                 fatalError.ConfigStore(25, [
