@@ -182,6 +182,10 @@ export function MainRouterInner() {
     return (
         <Switch>
             {allRoutes.map((route) => <Route key={route.path} {...route} />)}
+            <WouterRoute path="/addMaster">{() => { setLocation('/'); return null; }}</WouterRoute>
+            <WouterRoute path="/addMaster/*">{() => { setLocation('/'); return null; }}</WouterRoute>
+            <WouterRoute path="/login">{() => { setLocation('/'); return null; }}</WouterRoute>
+            <WouterRoute path="/login/*">{() => { setLocation('/'); return null; }}</WouterRoute>
 
             {/* Other Routes - they need to set the title manuually */}
             {import.meta.env.DEV && (

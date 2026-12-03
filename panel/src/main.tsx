@@ -92,7 +92,11 @@ export function AuthContextSwitch() {
                 } else {
                     window.history.replaceState(null, '', defaultTarget);
                 }
-            } else if (isAuthRoute(window.location.pathname) || (window.txConsts.isWebInterface && !extractServerSlugFromPath(window.location.pathname) && window.location.pathname === '/')) {
+            } else if (
+                isAuthRoute(window.location.pathname)
+                || /^\/s\/[^/]+\/(login|addMaster)/.test(window.location.pathname)
+                || (window.txConsts.isWebInterface && !extractServerSlugFromPath(window.location.pathname) && window.location.pathname === '/')
+            ) {
                 window.history.replaceState(null, '', defaultTarget);
             }
         } else {

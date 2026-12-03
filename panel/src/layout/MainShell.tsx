@@ -72,9 +72,16 @@ export default function MainShell() {
         const syncUrlWithServer = async () => {
             const validSlugs = new Set(serversList.map((s) => s.slug));
             const pathSlug = extractServerSlugFromPath(window.location.pathname);
+            const isAuthPath = (p: string) => p.startsWith('/login') || p.startsWith('/addMaster');
 
             let targetSlug = activeServerSlug;
             if (pathSlug) {
+                const subAfterSlug = window.location.pathname.slice(`/s/${pathSlug}`.length) || '/';
+                if (isAuthPath(subAfterSlug)) {
+                    window.history.replaceState(null, '', `/s/${pathSlug}/`);
+                    window.dispatchEvent(new PopStateEvent('popstate'));
+                    return;
+                }
                 if (validSlugs.size === 0 || validSlugs.has(pathSlug)) {
                     targetSlug = pathSlug;
                 } else {
@@ -90,8 +97,11 @@ export default function MainShell() {
                 if (validSlugs.size > 0 && !validSlugs.has(targetSlug)) {
                     targetSlug = serversList[0].slug;
                 }
-                const subPath = window.location.pathname === '/' ? '/' : window.location.pathname;
-                const nextUrl = `/s/${targetSlug}${subPath}${window.location.search}${window.location.hash}`;
+                const rawPath = window.location.pathname;
+                const isFromAuth = isAuthPath(rawPath);
+                const subPath = (rawPath === '/' || isFromAuth) ? '/' : rawPath;
+                const suffix = isFromAuth ? '' : `${window.location.search}${window.location.hash}`;
+                const nextUrl = `/s/${targetSlug}${subPath}${suffix}`;
                 persistActiveServerSlug(targetSlug);
                 setActiveServerSlug(targetSlug);
                 window.history.replaceState(null, '', nextUrl);
