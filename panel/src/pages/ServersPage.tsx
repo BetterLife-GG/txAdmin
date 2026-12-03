@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import useSWR from 'swr';
 import { useAuthedFetcher } from '@/hooks/fetch';
 import { useSetPageTitle } from '@/hooks/pages';
-import { useSetServersList, useSwitchServer } from '@/hooks/servers';
+import { useActiveServerSlug, useSetServersList, useSwitchServer } from '@/hooks/servers';
 import { txToast } from '@/components/TxToaster';
 import { PageHeader } from '@/components/page-header';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -61,6 +61,7 @@ export default function ServersPage() {
     setPageTitle('Servers & Global Settings');
 
     const authedFetcher = useAuthedFetcher();
+    const [activeServerSlug] = useActiveServerSlug();
     const setGlobalServersList = useSetServersList();
     const switchServer = useSwitchServer();
 
@@ -80,6 +81,7 @@ export default function ServersPage() {
 
     // Edit Server Dialog state
     const [editServer, setEditServer] = useState<ServerSummaryType | null>(null);
+    const [editSlug, setEditSlug] = useState('');
     const [editName, setEditName] = useState('');
     const [editDbMode, setEditDbMode] = useState<ServerDbMode>('shared');
     const [editCustomFxsPath, setEditCustomFxsPath] = useState('');
@@ -114,6 +116,7 @@ export default function ServersPage() {
 
     const openEditModal = (srv: ServerSummaryType) => {
         setEditServer(srv);
+        setEditSlug(srv.slug);
         setEditName(srv.name);
         setEditDbMode(srv.dbMode);
         setEditCustomFxsPath(srv.customFxsPath ?? '');
@@ -161,11 +164,16 @@ export default function ServersPage() {
 
     const handleUpdateServer = async () => {
         if (!editServer) return;
+        const nextSlug = editSlug.trim().toLowerCase();
+        if (!nextSlug) {
+            return txToast.error('URL Slug cannot be empty.');
+        }
         setIsSaving(true);
         try {
             const resp = await authedFetcher(`/servers/${encodeURIComponent(editServer.slug)}/update`, {
                 method: 'POST',
                 body: {
+                    slug: nextSlug,
                     name: editName.trim(),
                     dbMode: editDbMode,
                     customFxsPath: editCustomFxsPath.trim() || null,
@@ -175,9 +183,13 @@ export default function ServersPage() {
             if (resp.error) {
                 txToast.error(resp.error);
             } else {
-                txToast.success(`Updated '${editServer.slug}'.`);
+                const oldSlug = editServer.slug;
+                txToast.success(`Updated '${nextSlug}'.`);
                 setEditServer(null);
                 await mutate();
+                if (nextSlug !== oldSlug && activeServerSlug === oldSlug) {
+                    await switchServer(nextSlug, { subRoute: '/servers' });
+                }
             }
         } catch (err) {
             txToast.error(`Failed to update server: ${(err as Error).message}`);
@@ -600,6 +612,19 @@ export default function ServersPage() {
                         </div>
 
                         <div className="space-y-1.5">
+                            <Label>URL Slug (/s/&lt;slug&gt;/)</Label>
+                            <Input
+                                className="font-mono"
+                                placeholder="e.g. main"
+                                value={editSlug}
+                                onChange={(e) => setEditSlug(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ''))}
+                            />
+                            <p className="text-[11px] text-muted-foreground">
+                                Stop FXServer before renaming the URL slug.
+                            </p>
+                        </div>
+
+                        <div className="space-y-1.5">
                             <Label>Players &amp; Bans Database Mode (stop server before changing)</Label>
                             <Select value={editDbMode} onValueChange={(v) => setEditDbMode(v as ServerDbMode)}>
                                 <SelectTrigger>
@@ -613,9 +638,9 @@ export default function ServersPage() {
                         </div>
 
                         <div className="space-y-1.5">
-                            <Label>Custom FXServer Artifact Path (optional)</Label>
+                            <Label>Custom FXServer Artifact Path (optional — leave empty by default)</Label>
                             <Input
-                                placeholder="Empty = use default host artifact"
+                                placeholder="Leave empty to use /srv/fivem/_artifacts (only for custom FXServer binaries)"
                                 className="font-mono text-xs"
                                 value={editCustomFxsPath}
                                 onChange={(e) => setEditCustomFxsPath(e.target.value)}

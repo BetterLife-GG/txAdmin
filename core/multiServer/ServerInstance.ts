@@ -116,7 +116,7 @@ export class ServerTxManager {
 }
 
 export default class ServerInstance {
-    public readonly slug: string;
+    public slug: string;
     public name: string;
     public readonly profileName: string;
     public readonly profilePath: string;

@@ -30,6 +30,7 @@ export type CreateServerReq = {
 };
 
 export type UpdateServerReq = {
+    slug?: string;
     name?: string;
     dbMode?: ServerDbMode;
     customFxsPath?: string | null;

@@ -519,6 +519,26 @@ export default class AdminStore {
         }
     }
 
+    async renameServerSlug(oldSlug, newSlug) {
+        if (!Array.isArray(this.admins) || oldSlug === newSlug) return;
+        let changed = false;
+        for (const admin of this.admins) {
+            if (Array.isArray(admin.allowedServers) && admin.allowedServers.includes(oldSlug)) {
+                admin.allowedServers = admin.allowedServers.map((s) => (s === oldSlug ? newSlug : s));
+                changed = true;
+            }
+            if (admin.serverPermissions && typeof admin.serverPermissions === 'object' && oldSlug in admin.serverPermissions) {
+                admin.serverPermissions[newSlug] = admin.serverPermissions[oldSlug];
+                delete admin.serverPermissions[oldSlug];
+                changed = true;
+            }
+        }
+        if (changed) {
+            await this.writeAdminsFile().catch(() => {});
+            this.refreshOnlineAdmins().catch(() => {});
+        }
+    }
+
 
     /**
      * Delete admin and save to the admins file

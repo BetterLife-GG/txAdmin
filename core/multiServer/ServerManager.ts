@@ -379,6 +379,32 @@ export default class ServerManager {
             throw new Error(`Server '${slug}' not found.`);
         }
 
+        if (patch.slug !== undefined) {
+            const nextSlug = patch.slug.trim().toLowerCase();
+            if (nextSlug !== slug) {
+                if (!SERVER_SLUG_REGEX.test(nextSlug)) {
+                    throw new Error('Invalid URL slug. Use 1-32 lowercase letters, numbers, "-" or "_".');
+                }
+                if (this.servers.has(nextSlug)) {
+                    throw new Error(`Server with URL slug '${nextSlug}' already exists.`);
+                }
+                if (!instance.fxRunner.isIdle) {
+                    throw new Error('Stop the FXServer before changing its URL slug.');
+                }
+
+                this.servers.delete(slug);
+                entry.slug = nextSlug;
+                instance.slug = nextSlug;
+                this.servers.set(nextSlug, instance);
+                this.tokenToSlug.set(instance.luaComToken, nextSlug);
+                if (this.registry.defaultSlug === slug) {
+                    this.registry.defaultSlug = nextSlug;
+                }
+                txGlobal.webServer?.webSocket?.removeServerRooms(slug);
+                await (txGlobal.adminStore as any)?.renameServerSlug?.(slug, nextSlug);
+            }
+        }
+
         if (patch.name !== undefined) {
             const trimmed = patch.name.trim();
             if (!trimmed || trimmed.length > 64) {
