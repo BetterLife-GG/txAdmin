@@ -54,8 +54,8 @@ const ctxVarsMw = (ctx: CtxWithSession, next: Next) => {
                 txVars.realIP = srcIP;
             }
         }
-    } else if (txVars.isLocalRequest || typeof ctx.headers['cf-connecting-ip'] === 'string') {
-        // Reverse proxy support (Cloudflare, Nginx, etc.)
+    } else if (txVars.isLocalRequest) {
+        // Reverse proxy support (local Nginx, Caddy, cloudflared, etc.)
         const rawProxy = (ctx.headers['cf-connecting-ip'] as string)
             || (ctx.headers['x-real-ip'] as string)
             || ((ctx.headers['x-forwarded-for'] as string)?.split(',')[0]);

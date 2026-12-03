@@ -5,6 +5,7 @@ import got from '@lib/got';
 import consts from '@shared/consts';
 import consoleFactory from '@lib/console';
 import { AuthedCtx } from '@modules/WebServer/ctxTypes';
+import { SERVER_SLUG_REGEX } from '@shared/multiServerTypes';
 const console = consoleFactory(modulename);
 
 //Helpers
@@ -15,6 +16,74 @@ const cfxHttpReqOptions = {
     timeout: { request: 6000 },
 };
 type ProviderDataType = { id: string, identifier: string };
+
+const sanitizeServerScopeInput = (
+    rawAllowed: unknown,
+    rawServerPerms: unknown,
+): { allowedServers: string[]; serverPermissions: Record<string, string[]> } => {
+    const allowedServers = Array.isArray(rawAllowed)
+        ? Array.from(new Set(
+            rawAllowed
+                .filter((x): x is string => typeof x === 'string')
+                .map((x) => x.trim().toLowerCase())
+                .filter((x) => x === '*' || SERVER_SLUG_REGEX.test(x))
+        ))
+        : ['*'];
+    const normalizedAllowed = allowedServers.includes('*') ? ['*'] : allowedServers;
+
+    const serverPermissions: Record<string, string[]> = {};
+    if (rawServerPerms && typeof rawServerPerms === 'object' && !Array.isArray(rawServerPerms)) {
+        for (const [rawSlug, rawPerms] of Object.entries(rawServerPerms as Record<string, unknown>)) {
+            const slug = rawSlug.trim().toLowerCase();
+            if (!SERVER_SLUG_REGEX.test(slug) || !Array.isArray(rawPerms)) continue;
+            let perms = Array.from(new Set(rawPerms.filter((p): p is string => typeof p === 'string')));
+            if (perms.includes('all_permissions')) perms = ['all_permissions'];
+            serverPermissions[slug] = perms;
+        }
+    }
+
+    return { allowedServers: normalizedAllowed, serverPermissions };
+};
+
+const checkMultiServerEscalation = (
+    ctx: AuthedCtx,
+    permissions: string[],
+    allowedServers?: string[],
+    serverPermissions?: Record<string, string[]>,
+): string | null => {
+    if (ctx.admin.isMaster || ctx.admin.hasGlobalPermission('all_permissions')) {
+        return null;
+    }
+
+    const deniedGlobal = permissions.filter((x) => !ctx.admin.hasGlobalPermission(x));
+    if (deniedGlobal.length) {
+        return `You cannot give global permissions you do not have:<br>${deniedGlobal.join(', ')}`;
+    }
+
+    if (allowedServers) {
+        if (allowedServers.includes('*') && !ctx.admin.allowedServers.includes('*')) {
+            return 'You cannot grant wildcard access to all servers.';
+        }
+        const unauthorizedServers = allowedServers.filter((s) => s !== '*' && !ctx.admin.hasServerAccess(s));
+        if (unauthorizedServers.length) {
+            return `You cannot grant access to servers you cannot access:<br>${unauthorizedServers.join(', ')}`;
+        }
+    }
+
+    if (serverPermissions) {
+        for (const [slug, perms] of Object.entries(serverPermissions)) {
+            if (!ctx.admin.hasServerAccess(slug)) {
+                return `You cannot configure permissions for server '${slug}'.`;
+            }
+            const deniedScoped = perms.filter((p) => !ctx.admin.hasPermission(p, slug));
+            if (deniedScoped.length) {
+                return `You cannot grant permissions on '${slug}' that you do not hold:<br>${deniedScoped.join(', ')}`;
+            }
+        }
+    }
+
+    return null;
+};
 
 /**
  * Returns the output page containing the admins.
@@ -122,15 +191,18 @@ async function handleAdd(ctx: AuthedCtx) {
         };
     }
 
-    //Check for privilege escalation
-    if (!ctx.admin.isMaster && !ctx.admin.permissions.includes('all_permissions')) {
-        const deniedPerms = permissions.filter((x: string) => !ctx.admin.permissions.includes(x));
-        if (deniedPerms.length) {
-            return ctx.send({
-                type: 'danger',
-                message: `You cannot give permissions you do not have:<br>${deniedPerms.join(', ')}`,
-            });
-        }
+    const { allowedServers, serverPermissions } = sanitizeServerScopeInput(
+        ctx.request.body.allowedServers,
+        ctx.request.body.serverPermissions,
+    );
+
+    //Check for privilege escalation across global perms, server access, and per-server overrides
+    const escalationError = checkMultiServerEscalation(ctx, permissions, allowedServers, serverPermissions);
+    if (escalationError) {
+        return ctx.send({
+            type: 'danger',
+            message: escalationError,
+        });
     }
 
     //List changes
@@ -138,14 +210,8 @@ async function handleAdd(ctx: AuthedCtx) {
         cfxId: citizenfxData ? citizenfxData.identifier : undefined,
         discordId: discordData ? discordData.identifier : undefined,
         permissions: permissions,
+        allowedServers,
     };
-
-    const allowedServers = Array.isArray(ctx.request.body.allowedServers)
-        ? ctx.request.body.allowedServers.filter((x: unknown) => typeof x === 'string')
-        : ['*'];
-    const serverPermissions = (ctx.request.body.serverPermissions && typeof ctx.request.body.serverPermissions === 'object')
-        ? ctx.request.body.serverPermissions
-        : {};
 
     //Add admin and give output
     try {
@@ -239,20 +305,30 @@ async function handleEdit(ctx: AuthedCtx) {
     const admin = txCore.adminStore.getAdminByName(name);
     if (!admin) return ctx.send({ type: 'danger', message: 'Admin not found.' });
 
-    //Check if editing an master admin
+    //Check if editing an master admin or higher-privileged admin
     if (!ctx.admin.isMaster && admin.master) {
         return ctx.send({ type: 'danger', message: 'You cannot edit an admin master.' });
     }
+    if (!ctx.admin.isMaster && !ctx.admin.hasGlobalPermission('all_permissions') && Array.isArray(admin.permissions) && admin.permissions.includes('all_permissions')) {
+        return ctx.send({ type: 'danger', message: 'You cannot edit an admin with all_permissions.' });
+    }
 
-    //Check for privilege escalation
-    if (permissions && !ctx.admin.isMaster && !ctx.admin.permissions.includes('all_permissions')) {
-        const deniedPerms = permissions.filter((x: string) => !ctx.admin.permissions.includes(x));
-        if (deniedPerms.length) {
-            return ctx.send({
-                type: 'danger',
-                message: `You cannot give permissions you do not have:<br>${deniedPerms.join(', ')}`,
-            });
-        }
+    const sanitizedScope = (ctx.request.body.allowedServers !== undefined || ctx.request.body.serverPermissions !== undefined)
+        ? sanitizeServerScopeInput(
+            ctx.request.body.allowedServers !== undefined ? ctx.request.body.allowedServers : admin.allowedServers,
+            ctx.request.body.serverPermissions !== undefined ? ctx.request.body.serverPermissions : admin.serverPermissions,
+        )
+        : undefined;
+    const allowedServers = ctx.request.body.allowedServers !== undefined ? sanitizedScope?.allowedServers : undefined;
+    const serverPermissions = ctx.request.body.serverPermissions !== undefined ? sanitizedScope?.serverPermissions : undefined;
+
+    //Check for privilege escalation across global perms, server access, and per-server overrides
+    const escalationError = checkMultiServerEscalation(ctx, permissions, allowedServers, serverPermissions);
+    if (escalationError) {
+        return ctx.send({
+            type: 'danger',
+            message: escalationError,
+        });
     }
 
     //List changes
@@ -285,13 +361,6 @@ async function handleEdit(ctx: AuthedCtx) {
     } else if (prevDiscordId && discordData && prevDiscordId !== discordData.identifier) {
         changes.push(`Changed Discord ID from ${prevDiscordId} to ${discordData.identifier}.`);
     }
-
-    const allowedServers = Array.isArray(ctx.request.body.allowedServers)
-        ? ctx.request.body.allowedServers.filter((x: unknown) => typeof x === 'string')
-        : undefined;
-    const serverPermissions = (ctx.request.body.serverPermissions && typeof ctx.request.body.serverPermissions === 'object')
-        ? ctx.request.body.serverPermissions
-        : undefined;
 
     //Add admin and give output
     try {
@@ -329,9 +398,12 @@ async function handleDelete(ctx: AuthedCtx) {
     const admin = txCore.adminStore.getAdminByName(name);
     if (!admin) return ctx.send({ type: 'danger', message: 'Admin not found.' });
 
-    //Check if editing an master admin
+    //Check if deleting a master admin or higher-privileged admin
     if (admin.master) {
         return ctx.send({ type: 'danger', message: 'You cannot delete an admin master.' });
+    }
+    if (!ctx.admin.isMaster && !ctx.admin.hasGlobalPermission('all_permissions') && Array.isArray(admin.permissions) && admin.permissions.includes('all_permissions')) {
+        return ctx.send({ type: 'danger', message: 'You cannot delete an admin with all_permissions.' });
     }
 
     //Delete admin and give output

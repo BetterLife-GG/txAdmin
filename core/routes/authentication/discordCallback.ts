@@ -38,6 +38,13 @@ export default async function AuthDiscordCallback(ctx: InitializedCtx) {
             errorCode: 'invalid_session',
         });
     }
+    if (redirectUri !== inboundSession.tmpOauthLoginCallbackUri) {
+        ctx.sessTools.destroy();
+        return ctx.send<ApiOauthCallbackErrorResp>({
+            errorTitle: 'Discord OAuth Error',
+            errorMessage: 'Redirect URI mismatch.',
+        });
+    }
 
     let tokenData;
     let userInfo;
@@ -51,6 +58,7 @@ export default async function AuthDiscordCallback(ctx: InitializedCtx) {
         );
         userInfo = await txCore.adminStore.providers.discord.getUserInfo(tokenData.access_token);
     } catch (error) {
+        ctx.sessTools.destroy();
         console.warn(`Discord auth callback failed: ${(error as Error).message}`);
         return ctx.send<ApiOauthCallbackErrorResp>({
             errorTitle: 'Discord Login Failed',

@@ -45,14 +45,16 @@ export default function SettingsCardShell({
                         <li>{visibleTabName} Settings</li>
                     )}
                     {isCardPendingSave && (
-                        // <div className="grow text-right xflex xitems-center xgap-1.5 xbg-lime-300">
-                        //     <li className="text-warning-inline italicx tracking-wide">
-                        //         You are in read-only mode because you do not have the <InlineCode>Settings: Change</InlineCode> permission.
-                        //     </li>
-                        //     <li className="text-warning-inline italic tracking-wide">you have unsaved changes</li>
-                        // </div>
                         <li className="text-warning-inline italic tracking-wide">(unsaved changes)</li>
                     )}
+                    <li className="ml-auto flex items-center">
+                        <span
+                            className="inline-flex items-center rounded border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-500"
+                            title="Stored in this server's local config.json"
+                        >
+                            Local &middot; Per-Server
+                        </span>
+                    </li>
                 </ol>
 
                 <div className='relative rounded-b-[inherit]'>

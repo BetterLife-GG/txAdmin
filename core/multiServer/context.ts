@@ -100,17 +100,11 @@ export function installGlobalProxies() {
             if (prop === 'discordBot') {
                 const base = active?.discordBot ?? {};
                 const globalOAuth = txGlobal.globalConfig?.data?.discordOAuth;
-                return new Proxy(base, {
-                    get(t, k) {
-                        if (k === 'oauthClientId') {
-                            return globalOAuth?.clientId ?? t.oauthClientId ?? null;
-                        }
-                        if (k === 'oauthClientSecret') {
-                            return globalOAuth?.clientSecret ?? t.oauthClientSecret ?? null;
-                        }
-                        return (t as any)[k];
-                    },
-                });
+                return {
+                    ...base,
+                    oauthClientId: globalOAuth?.clientId ?? base.oauthClientId ?? null,
+                    oauthClientSecret: globalOAuth?.clientSecret ?? base.oauthClientSecret ?? null,
+                };
             }
 
             if (prop === 'webServer') {

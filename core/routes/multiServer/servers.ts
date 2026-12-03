@@ -2,9 +2,30 @@ const modulename = 'WebServer:MultiServer';
 import consoleFactory from '@lib/console';
 import { AuthedCtx } from '@modules/WebServer/ctxTypes';
 import { txGlobal } from '@core/multiServer/context';
-import type { CreateServerReq, UpdateServerReq } from '@shared/multiServerTypes';
+import { SERVER_SLUG_REGEX } from '@shared/multiServerTypes';
+import { z } from 'zod';
 
 const console = consoleFactory(modulename);
+
+const createServerBodySchema = z.object({
+    slug: z.string().trim().regex(SERVER_SLUG_REGEX, 'Invalid slug format.'),
+    name: z.string().trim().min(1).max(64),
+    dbMode: z.enum(['shared', 'isolated']).default('shared'),
+    customFxsPath: z.string().trim().max(512).optional(),
+    importProfileName: z.string().trim().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/i, 'Invalid profile name.').optional(),
+});
+
+const updateServerBodySchema = z.object({
+    slug: z.string().trim().regex(SERVER_SLUG_REGEX, 'Invalid URL slug format.').optional(),
+    name: z.string().trim().min(1).max(64).optional(),
+    dbMode: z.enum(['shared', 'isolated']).optional(),
+    customFxsPath: z.string().trim().max(512).nullable().optional(),
+    autoStart: z.boolean().optional(),
+});
+
+const deleteServerBodySchema = z.object({
+    deleteFiles: z.boolean().optional().default(false),
+});
 
 /**
  * GET /servers - List accessible servers (and importable profiles for managers)
@@ -29,18 +50,19 @@ export async function createServer(ctx: AuthedCtx) {
         return ctx.send({ error: 'You do not have permission to create servers.' });
     }
 
-    const body = (ctx.request.body ?? {}) as Partial<CreateServerReq>;
-    if (typeof body.slug !== 'string' || typeof body.name !== 'string') {
-        return ctx.send({ error: 'Missing required fields: slug and name.' });
+    const parsed = createServerBodySchema.safeParse(ctx.request.body ?? {});
+    if (!parsed.success) {
+        return ctx.send({ error: parsed.error.issues[0]?.message ?? 'Invalid create server payload.' });
     }
+    const body = parsed.data;
 
     try {
         const created = await txGlobal.serverManager.createServer({
             slug: body.slug,
             name: body.name,
-            dbMode: body.dbMode === 'isolated' ? 'isolated' : 'shared',
-            customFxsPath: typeof body.customFxsPath === 'string' && body.customFxsPath.trim() ? body.customFxsPath.trim() : undefined,
-            importProfileName: typeof body.importProfileName === 'string' && body.importProfileName.trim() ? body.importProfileName.trim() : undefined,
+            dbMode: body.dbMode,
+            customFxsPath: body.customFxsPath || undefined,
+            importProfileName: body.importProfileName || undefined,
         });
         ctx.admin.logAction(`Created server '${created.slug}' (${created.name}).`);
         return ctx.send({
@@ -63,13 +85,17 @@ export async function updateServer(ctx: AuthedCtx) {
     }
 
     const slug = ctx.params?.slug;
-    if (typeof slug !== 'string' || !slug) {
+    if (typeof slug !== 'string' || !SERVER_SLUG_REGEX.test(slug)) {
         return ctx.send({ error: 'Invalid server slug.' });
     }
 
-    const body = (ctx.request.body ?? {}) as UpdateServerReq;
+    const parsed = updateServerBodySchema.safeParse(ctx.request.body ?? {});
+    if (!parsed.success) {
+        return ctx.send({ error: parsed.error.issues[0]?.message ?? 'Invalid update payload.' });
+    }
+
     try {
-        const updated = await txGlobal.serverManager.updateServer(slug, body);
+        const updated = await txGlobal.serverManager.updateServer(slug, parsed.data);
         ctx.admin.logAction(`Updated server '${slug}'.`);
         return ctx.send({
             success: true,
@@ -91,11 +117,12 @@ export async function deleteServer(ctx: AuthedCtx) {
     }
 
     const slug = ctx.params?.slug;
-    if (typeof slug !== 'string' || !slug) {
+    if (typeof slug !== 'string' || !SERVER_SLUG_REGEX.test(slug)) {
         return ctx.send({ error: 'Invalid server slug.' });
     }
 
-    const deleteFiles = Boolean((ctx.request.body as any)?.deleteFiles);
+    const parsed = deleteServerBodySchema.safeParse(ctx.request.body ?? {});
+    const deleteFiles = parsed.success ? parsed.data.deleteFiles : false;
     try {
         await txGlobal.serverManager.deleteServer(slug, deleteFiles);
         ctx.admin.logAction(`Deleted server '${slug}' (deleteFiles=${deleteFiles}).`);

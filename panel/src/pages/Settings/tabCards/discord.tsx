@@ -29,8 +29,6 @@ export const pageConfigs = {
     warningsChannel: getPageConfig('discordBot', 'warningsChannel'),
     embedJson: getPageConfig('discordBot', 'embedJson'),
     embedConfigJson: getPageConfig('discordBot', 'embedConfigJson'),
-    oauthClientId: getPageConfig('discordBot', 'oauthClientId'),
-    oauthClientSecret: getPageConfig('discordBot', 'oauthClientSecret'),
 } as const;
 
 export default function ConfigCardDiscord({ cardCtx, pageCtx }: SettingsCardProps) {
@@ -52,8 +50,6 @@ export default function ConfigCardDiscord({ cardCtx, pageCtx }: SettingsCardProp
     const botTokenRef = useRef<HTMLInputElement | null>(null);
     const discordGuildRef = useRef<HTMLInputElement | null>(null);
     const warningsChannelRef = useRef<HTMLInputElement | null>(null);
-    const oauthClientIdRef = useRef<HTMLInputElement | null>(null);
-    const oauthClientSecretRef = useRef<HTMLInputElement | null>(null);
 
     //Marshalling Utils
     const emptyToNull = (str?: string) => {
@@ -68,8 +64,6 @@ export default function ConfigCardDiscord({ cardCtx, pageCtx }: SettingsCardProp
             botToken: emptyToNull(botTokenRef.current?.value),
             discordGuild: emptyToNull(discordGuildRef.current?.value),
             warningsChannel: emptyToNull(warningsChannelRef.current?.value),
-            oauthClientId: emptyToNull(oauthClientIdRef.current?.value),
-            oauthClientSecret: emptyToNull(oauthClientSecretRef.current?.value),
         };
 
         const res = getConfigDiff(cfg, states, overwrites, false);
@@ -164,37 +158,13 @@ export default function ConfigCardDiscord({ cardCtx, pageCtx }: SettingsCardProp
                 </SettingItemDesc>
             </SettingItem>
 
-            {/* Discord OAuth2 Admin Login */}
-            <SettingItem label="OAuth2 Client ID" htmlFor={cfg.oauthClientId.eid} showOptional>
-                <Input
-                    id={cfg.oauthClientId.eid}
-                    ref={oauthClientIdRef}
-                    defaultValue={cfg.oauthClientId.initialValue ?? ''}
-                    onInput={updatePageState}
-                    disabled={pageCtx.isReadOnly}
-                    placeholder="123456789012345678"
-                    autoComplete="off"
-                />
-                <SettingItemDesc>
-                    Discord Application ID (Client ID) to enable "Login with Discord" for admins.
-                </SettingItemDesc>
-            </SettingItem>
-            <SettingItem label="OAuth2 Client Secret" htmlFor={cfg.oauthClientSecret.eid} showOptional>
-                <Input
-                    id={cfg.oauthClientSecret.eid}
-                    ref={oauthClientSecretRef}
-                    defaultValue={cfg.oauthClientSecret.initialValue ?? ''}
-                    onInput={updatePageState}
-                    disabled={pageCtx.isReadOnly}
-                    type="password"
-                    placeholder="Client Secret"
-                    autoComplete="off"
-                />
-                <SettingItemDesc>
-                    Client Secret from Discord Developer Portal &gt; OAuth2. <br />
-                    <strong>Redirect URI in Discord Portal:</strong> <InlineCode>{window.location.origin}/login/discord/callback</InlineCode>
-                </SettingItemDesc>
-            </SettingItem>
+            <div className="rounded-md border border-border/70 bg-muted/40 px-3.5 py-2.5 text-xs text-muted-foreground">
+                These Discord Bot settings are <strong className="text-foreground">Local (Per-Server)</strong>.
+                <span className="ml-1">
+                    Global <strong className="text-foreground">Discord OAuth2 Login</strong> is managed in{' '}
+                    <TxAnchor href="/servers">System &rarr; Servers &amp; Global</TxAnchor>.
+                </span>
+            </div>
 
             <SettingItem label="Status Embed JSON" htmlFor={cfg.embedJson.eid} required={states.botEnabled}>
                 <div className="flex flex-col gap-2">

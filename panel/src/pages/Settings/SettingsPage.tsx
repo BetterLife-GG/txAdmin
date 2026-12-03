@@ -2,12 +2,14 @@ import { useState } from "react";
 import useSWR from "swr";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { setUrlHash as setUrlHashOriginal } from "@/lib/navigation";
-import { Settings2Icon } from "lucide-react";
+import { Settings2Icon, ServerIcon } from "lucide-react";
 
 import { ApiTimeout, useBackendApi } from "@/hooks/fetch";
 import { useOpenConfirmDialog } from "@/hooks/dialogs";
 import { txToast } from "@/components/TxToaster";
 import { useAdminPerms } from "@/hooks/auth";
+import { useActiveServerSlug, useActiveServerSummary } from "@/hooks/servers";
+import { Badge } from "@/components/ui/badge";
 import { SYM_RESET_CONFIG, type SettingsCardContext, type SettingsCardInfo, type SettingsCardProps, type SettingsTabInfo } from "./utils";
 import type { GetConfigsResp, PartialTxConfigs, SaveConfigsReq, SaveConfigsResp } from "@shared/otherTypes";
 
@@ -94,6 +96,8 @@ export const settingsTabs: SettingTabsDatum[] = settingsTabsBase.map((tab) => {
 
 export default function SettingsPage() {
     const [cardPendingSave, setCardPendingSave] = useState<SettingsCardContext | null>(null);
+    const [activeSlug] = useActiveServerSlug();
+    const activeServer = useActiveServerSummary();
     const [isSaving, setIsSaving] = useState(false);
     const openConfirmDialog = useOpenConfirmDialog();
     const { hasPerm } = useAdminPerms();
@@ -213,9 +217,19 @@ export default function SettingsPage() {
     return (
         <div className="w-full mb-10">
             <PageHeader title="Settings" icon={<Settings2Icon />}>
-                <PageHeaderChangelog
-                    changelogData={swr?.data?.changelog}
-                />
+                <div className="flex flex-wrap items-center gap-2">
+                    <Badge
+                        variant="outline"
+                        className="gap-1.5 font-mono text-xs border-amber-500/40 text-amber-500 bg-amber-500/10"
+                        title="These settings apply only to the currently selected server instance."
+                    >
+                        <ServerIcon className="h-3 w-3" />
+                        Local &middot; {activeServer?.name ?? activeSlug} (/s/{activeSlug})
+                    </Badge>
+                    <PageHeaderChangelog
+                        changelogData={swr?.data?.changelog}
+                    />
+                </div>
             </PageHeader>
             <div className="px-0 xs:px-3 md:px-0 flex flex-row gap-2 w-full">
                 <Tabs

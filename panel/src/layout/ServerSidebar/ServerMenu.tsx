@@ -77,9 +77,13 @@ export default function ServerMenu() {
     return <div className='relative'>
         {isConfigPending && <PendingServerConfigure txConfigState={txConfigState} />}
         <div className={cn(isConfigPending && 'opacity-0 pointer-events-none')}>
-            <h2 className="mb-1.5 text-lg font-semibold tracking-tight line-clamp-1">
+            <h2 className="mb-0.5 text-lg font-semibold tracking-tight line-clamp-1">
                 <ServerName />
             </h2>
+            <div className="mb-2 flex items-center gap-1.5 text-[11px] font-medium text-amber-500/90">
+                <span className="inline-block size-1.5 rounded-full bg-amber-500" />
+                Local &middot; Per-Server
+            </div>
             <div className="space-y-1 select-none">
                 <MenuNavLink href="/">
                     <LayoutDashboardIcon className="mr-2 h-4 w-4" />Dashboard

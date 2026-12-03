@@ -52,6 +52,17 @@ export default async function GetSettingsConfigs(ctx: AuthedCtx) {
         forceQuietMode: txHostConfig.forceQuietMode,
     };
 
+    //Strip global Discord OAuth2 fields from per-server config payload
+    if (outData.storedConfigs.discordBot) {
+        const cleanBot = { ...outData.storedConfigs.discordBot };
+        delete cleanBot.oauthClientId;
+        delete cleanBot.oauthClientSecret;
+        outData.storedConfigs = {
+            ...outData.storedConfigs,
+            discordBot: cleanBot,
+        };
+    }
+
     //Redact sensitive data if the user doesn't have the write permission
     if (!ctx.admin.hasPermission('settings.write')) {
         const toRedact = outData.storedConfigs as any; //dont want to type this
@@ -60,9 +71,6 @@ export default async function GetSettingsConfigs(ctx: AuthedCtx) {
         }
         if(outData.storedConfigs.discordBot?.token) {
             toRedact.discordBot.token = '[redacted by txAdmin]';
-        }
-        if(outData.storedConfigs.discordBot?.oauthClientSecret) {
-            toRedact.discordBot.oauthClientSecret = '[redacted by txAdmin]';
         }
     }
 

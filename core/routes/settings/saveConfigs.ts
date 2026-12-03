@@ -95,7 +95,10 @@ export default async function SaveSettingsConfigs(ctx: AuthedCtx) {
         });
     }
     const cardId = paramsSchemaRes.data.card;
-    const { resetKeys, changes: inputConfig } = bodySchemaRes.data;
+    const { resetKeys: rawResetKeys, changes: inputConfig } = bodySchemaRes.data;
+    const resetKeys = rawResetKeys.filter(
+        (k) => k !== 'discordBot.oauthClientId' && k !== 'discordBot.oauthClientSecret'
+    );
     const cardName = cardNamesMap[ctx.params.card as keyof typeof cardNamesMap] ?? 'UNKNOWN';
 
     // FIXME:NEXT:UPDATE remove
@@ -296,6 +299,10 @@ const handleFxserverCard: CardHandler = async (inputConfig, sendTypedResp) => {
  */
 const handleDiscordCard: CardHandler = async (inputConfig, sendTypedResp) => {
     if (!inputConfig.discordBot) throw new Error(`Unexpected data for the 'discord' card.`);
+
+    //Discord OAuth2 is global (managed via Servers & Global Settings) and cannot be modified per-server
+    delete (inputConfig.discordBot as any).oauthClientId;
+    delete (inputConfig.discordBot as any).oauthClientSecret;
 
     //Validating embed JSONs
     //NOTE: need this before checking if enabled, or while disabled one could save invalid JSON

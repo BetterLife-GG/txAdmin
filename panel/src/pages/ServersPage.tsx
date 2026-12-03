@@ -253,7 +253,7 @@ export default function ServersPage() {
 
     const servers = data?.servers ?? [];
     const availableProfiles = data?.availableProfiles ?? [];
-    const callbackUrl = `${window.location.origin}/auth/discord/callback`;
+    const callbackUrl = `${window.location.origin}/login/discord/callback`;
 
     return (
         <div className="w-full space-y-6">
@@ -373,7 +373,12 @@ export default function ServersPage() {
                 <TabsContent value="global" className="space-y-4">
                     <Card>
                         <CardHeader>
-                            <CardTitle>Global Discord OAuth2 Authentication</CardTitle>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <CardTitle>Global Discord OAuth2 Authentication</CardTitle>
+                                <Badge variant="outline" className="border-sky-500/40 text-sky-400 bg-sky-500/10">
+                                    Global &middot; All Servers
+                                </Badge>
+                            </div>
                             <CardDescription>
                                 Shared across the entire txAdmin panel (:40120). Configure one Discord Application redirect URL for all servers.
                             </CardDescription>
@@ -409,7 +414,12 @@ export default function ServersPage() {
 
                     <Card>
                         <CardHeader>
-                            <CardTitle>Global WebServer &amp; Security</CardTitle>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <CardTitle>Global WebServer &amp; Security</CardTitle>
+                                <Badge variant="outline" className="border-sky-500/40 text-sky-400 bg-sky-500/10">
+                                    Global &middot; All Servers
+                                </Badge>
+                            </div>
                             <CardDescription>
                                 Rate limiter and NUI authentication source rules for the shared web server.
                             </CardDescription>

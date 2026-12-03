@@ -22,7 +22,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import GenericSpinner from '@/components/GenericSpinner';
-import { CrownIcon, KeyRoundIcon, PencilIcon, PlusIcon, ShieldIcon, Trash2Icon } from 'lucide-react';
+import { CrownIcon, GlobeIcon, KeyRoundIcon, PencilIcon, PlusIcon, ShieldIcon, Trash2Icon } from 'lucide-react';
 
 type AdminEntry = {
     name: string;
@@ -258,10 +258,20 @@ export default function AdminsPage() {
                 title="Admins & Multi-Server Permissions"
                 icon={<ShieldIcon />}
             >
-                <Button onClick={openAddModal} className="gap-2">
-                    <PlusIcon className="h-4 w-4" />
-                    Add Admin
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                    <Badge
+                        variant="outline"
+                        className="gap-1.5 border-sky-500/40 text-sky-400 bg-sky-500/10"
+                        title="Admin accounts are global across the entire txAdmin panel, with optional per-server access and permission overrides."
+                    >
+                        <GlobeIcon className="h-3 w-3" />
+                        Global Accounts &middot; Per-Server Overrides
+                    </Badge>
+                    <Button onClick={openAddModal} className="gap-2">
+                        <PlusIcon className="h-4 w-4" />
+                        Add Admin
+                    </Button>
+                </div>
             </PageHeader>
 
             <div className="grid grid-cols-1 gap-3">

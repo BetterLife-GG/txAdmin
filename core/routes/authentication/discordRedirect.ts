@@ -37,7 +37,22 @@ export default async function AuthDiscordRedirect(ctx: InitializedCtx) {
         });
     }
 
-    const callbackUrl = origin + '/login/discord/callback';
+    let parsedOrigin: URL;
+    try {
+        parsedOrigin = new URL(origin);
+    } catch {
+        return ctx.send<ApiOauthRedirectResp>({ error: 'Invalid origin URL.' });
+    }
+    if (
+        (parsedOrigin.protocol !== 'http:' && parsedOrigin.protocol !== 'https:')
+        || parsedOrigin.username
+        || parsedOrigin.password
+        || parsedOrigin.origin !== origin
+    ) {
+        return ctx.send<ApiOauthRedirectResp>({ error: 'Invalid origin URL.' });
+    }
+
+    const callbackUrl = parsedOrigin.origin + '/login/discord/callback';
     const stateKern = randomUUID();
     ctx.sessTools.set({
         tmpOauthLoginStateKern: stateKern,

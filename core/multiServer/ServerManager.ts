@@ -9,13 +9,14 @@ import { ensureProfileStructure, setupProfile } from '@core/boot/setup';
 import Database from '@modules/Database';
 import type { AuthedAdminType } from '@modules/WebServer/authLogic';
 import type { CreateServerReq, ServerDbMode, ServerSummaryType, UpdateServerReq } from '@shared/multiServerTypes';
+import { SERVER_SLUG_REGEX } from '@shared/multiServerTypes';
 import consoleFactory from '@lib/console';
 import ServerInstance from './ServerInstance';
 import { txGlobal } from './context';
 
 const console = consoleFactory(modulename);
 
-export const SERVER_SLUG_REGEX = /^[a-z0-9][a-z0-9_-]{0,31}$/;
+export { SERVER_SLUG_REGEX };
 
 const serverEntrySchema = z.object({
     slug: z.string().regex(SERVER_SLUG_REGEX),
@@ -308,7 +309,16 @@ export default class ServerManager {
         }
 
         const profileName = input.importProfileName?.trim() || slug;
-        const profilePath = path.join(txHostConfig.dataPath, profileName).replace(/\\/g, '/');
+        if (!/^[a-z0-9][a-z0-9_-]{0,63}$/i.test(profileName)) {
+            throw new Error('Invalid profile name. Use 1-64 alphanumeric, "-" or "_" characters.');
+        }
+        const resolvedDataRoot = path.resolve(txHostConfig.dataPath);
+        const resolvedProfilePath = path.resolve(resolvedDataRoot, profileName);
+        const relProfilePath = path.relative(resolvedDataRoot, resolvedProfilePath);
+        if (!relProfilePath || relProfilePath.startsWith('..') || path.isAbsolute(relProfilePath)) {
+            throw new Error('Invalid profile path: directory traversal is not allowed.');
+        }
+        const profilePath = resolvedProfilePath.replace(/\\/g, '/');
 
         if (input.importProfileName) {
             if (!fs.existsSync(path.join(profilePath, 'config.json'))) {
@@ -324,11 +334,14 @@ export default class ServerManager {
 
         let customFxsPath = input.customFxsPath?.trim() || undefined;
         if (customFxsPath) {
-            customFxsPath = customFxsPath.replace(/\\/g, '/');
+            if (/[\0\r\n]/.test(customFxsPath) || !path.isAbsolute(customFxsPath)) {
+                throw new Error('Custom FXServer path must be a valid absolute directory path.');
+            }
+            customFxsPath = path.resolve(customFxsPath).replace(/\\/g, '/');
             const binCheck = txEnv.isWindows
                 ? path.join(customFxsPath, 'FXServer.exe')
                 : path.resolve(customFxsPath, '../../opt/cfx-server/FXServer');
-            if (!fs.existsSync(binCheck)) {
+            if (!fs.existsSync(binCheck) || !fs.statSync(binCheck).isFile()) {
                 throw new Error(`FXServer binary not found at custom path '${customFxsPath}'.`);
             }
         }
@@ -415,12 +428,17 @@ export default class ServerManager {
         }
 
         if (patch.customFxsPath !== undefined) {
-            const nextPath = patch.customFxsPath ? patch.customFxsPath.trim().replace(/\\/g, '/') : undefined;
-            if (nextPath) {
+            const rawPath = patch.customFxsPath ? patch.customFxsPath.trim() : '';
+            let nextPath: string | undefined = undefined;
+            if (rawPath) {
+                if (/[\0\r\n]/.test(rawPath) || !path.isAbsolute(rawPath)) {
+                    throw new Error('Custom FXServer path must be a valid absolute directory path.');
+                }
+                nextPath = path.resolve(rawPath).replace(/\\/g, '/');
                 const binCheck = txEnv.isWindows
                     ? path.join(nextPath, 'FXServer.exe')
                     : path.resolve(nextPath, '../../opt/cfx-server/FXServer');
-                if (!fs.existsSync(binCheck)) {
+                if (!fs.existsSync(binCheck) || !fs.statSync(binCheck).isFile()) {
                     throw new Error(`FXServer binary not found at custom path '${nextPath}'.`);
                 }
             }
@@ -479,12 +497,14 @@ export default class ServerManager {
         }
 
         txGlobal.webServer?.webSocket?.removeServerRooms(slug);
+        await (txGlobal.adminStore as any)?.removeServerSlug?.(slug);
         await this.saveRegistry();
 
         if (deleteFiles) {
             const resolvedDataPath = path.resolve(txHostConfig.dataPath);
             const resolvedProfile = path.resolve(instance.profilePath);
-            if (resolvedProfile.startsWith(resolvedDataPath + path.sep) && resolvedProfile !== resolvedDataPath) {
+            const rel = path.relative(resolvedDataPath, resolvedProfile);
+            if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) {
                 await fsp.rm(resolvedProfile, { recursive: true, force: true });
             }
         }

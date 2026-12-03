@@ -416,7 +416,7 @@ export default class AdminStore {
             password_temporary: true,
             providers: {},
             permissions,
-            allowedServers: Array.isArray(allowedServers) && allowedServers.length ? allowedServers : ['*'],
+            allowedServers: Array.isArray(allowedServers) ? allowedServers : ['*'],
             serverPermissions: (serverPermissions && typeof serverPermissions === 'object') ? serverPermissions : {},
         };
 
@@ -498,7 +498,7 @@ export default class AdminStore {
         }
         if (typeof permissions !== 'undefined') this.admins[adminIndex].permissions = permissions;
         if (typeof allowedServers !== 'undefined') {
-            this.admins[adminIndex].allowedServers = Array.isArray(allowedServers) && allowedServers.length ? allowedServers : ['*'];
+            this.admins[adminIndex].allowedServers = Array.isArray(allowedServers) ? allowedServers : ['*'];
         }
         if (typeof serverPermissions !== 'undefined') {
             this.admins[adminIndex].serverPermissions = (serverPermissions && typeof serverPermissions === 'object') ? serverPermissions : {};
@@ -530,6 +530,25 @@ export default class AdminStore {
             if (admin.serverPermissions && typeof admin.serverPermissions === 'object' && oldSlug in admin.serverPermissions) {
                 admin.serverPermissions[newSlug] = admin.serverPermissions[oldSlug];
                 delete admin.serverPermissions[oldSlug];
+                changed = true;
+            }
+        }
+        if (changed) {
+            await this.writeAdminsFile().catch(() => {});
+            this.refreshOnlineAdmins().catch(() => {});
+        }
+    }
+
+    async removeServerSlug(slug) {
+        if (!Array.isArray(this.admins) || !slug) return;
+        let changed = false;
+        for (const admin of this.admins) {
+            if (Array.isArray(admin.allowedServers) && admin.allowedServers.includes(slug)) {
+                admin.allowedServers = admin.allowedServers.filter((s) => s !== slug);
+                changed = true;
+            }
+            if (admin.serverPermissions && typeof admin.serverPermissions === 'object' && slug in admin.serverPermissions) {
+                delete admin.serverPermissions[slug];
                 changed = true;
             }
         }

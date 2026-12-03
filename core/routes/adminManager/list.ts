@@ -15,13 +15,13 @@ export default async function AdminManagerList(ctx: AuthedCtx) {
         master: Boolean(adm.master),
         providers: adm.providers ?? {},
         permissions: Array.isArray(adm.permissions) ? adm.permissions : [],
-        allowedServers: Array.isArray(adm.allowedServers) && adm.allowedServers.length ? adm.allowedServers : ['*'],
+        allowedServers: Array.isArray(adm.allowedServers) ? adm.allowedServers : ['*'],
         serverPermissions: (adm.serverPermissions && typeof adm.serverPermissions === 'object') ? adm.serverPermissions : {},
         isSelf: ctx.admin.name.toLowerCase() === adm.name.toLowerCase(),
     }));
 
     const registeredPermissions = txCore.adminStore.getPermissionsList();
-    const servers = txGlobal.serverManager.getServerSummaries().map((s) => ({
+    const servers = txGlobal.serverManager.getServerSummaries(ctx.admin).map((s) => ({
         slug: s.slug,
         name: s.name,
     }));

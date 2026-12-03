@@ -26,7 +26,7 @@ export class AuthedAdmin {
         this.name = vaultAdmin.name;
         this.isMaster = Boolean(vaultAdmin.master);
         this.permissions = Array.isArray(vaultAdmin.permissions) ? vaultAdmin.permissions : [];
-        this.allowedServers = Array.isArray(vaultAdmin.allowedServers) && vaultAdmin.allowedServers.length
+        this.allowedServers = Array.isArray(vaultAdmin.allowedServers)
             ? vaultAdmin.allowedServers
             : ['*'];
         this.serverPermissions = (vaultAdmin.serverPermissions && typeof vaultAdmin.serverPermissions === 'object')
@@ -105,7 +105,7 @@ export class AuthedAdmin {
             if (perm === 'master') {
                 return this.isMaster;
             }
-            if (perm === 'manage.servers') {
+            if (perm === 'manage.servers' || perm === 'manage.admins') {
                 return this.hasGlobalPermission(perm);
             }
             const effective = this.getEffectivePermissions(serverSlug);

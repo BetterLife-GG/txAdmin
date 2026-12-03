@@ -1,5 +1,7 @@
 import type { FxMonitorHealth, TxConfigState } from './enums';
 
+export const SERVER_SLUG_REGEX = /^[a-z0-9][a-z0-9_-]{0,31}$/;
+
 export type ServerDbMode = 'shared' | 'isolated';
 
 export type ServerSummaryType = {

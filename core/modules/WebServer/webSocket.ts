@@ -189,9 +189,16 @@ export default class WebSocket {
             const nuiToken = socket.handshake.headers['x-txadmin-token'];
             if (typeof nuiToken === 'string') {
                 targetServer = txGlobal.serverManager.getByToken(nuiToken);
+                if (!targetServer) {
+                    return terminateSession(socket, 'invalid NUI token', true);
+                }
             }
-            if (!targetServer && typeof socket.handshake.query.server === 'string') {
-                targetServer = txGlobal.serverManager.getBySlug(socket.handshake.query.server);
+            if (!targetServer && typeof socket.handshake.query.server === 'string' && socket.handshake.query.server.trim()) {
+                const requestedSlug = socket.handshake.query.server.trim().toLowerCase();
+                targetServer = txGlobal.serverManager.getBySlug(requestedSlug);
+                if (!targetServer) {
+                    return terminateSession(socket, `unknown server '${requestedSlug}'`, true);
+                }
             }
             if (!targetServer) {
                 const accessible = txGlobal.serverManager.getServerSummaries(authedAdmin);

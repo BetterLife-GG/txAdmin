@@ -13,6 +13,22 @@ import MainPageLink from '@/components/MainPageLink';
 import { cva } from 'class-variance-authority';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useAdminPerms } from '@/hooks/auth';
+import { useActiveServerSummary } from '@/hooks/servers';
+
+function ScopeTag({ scope }: { scope: 'global' | 'local' }) {
+    if (scope === 'global') {
+        return (
+            <span className="inline-flex items-center rounded border border-sky-500/40 bg-sky-500/10 px-1.5 py-0 text-[10px] font-medium leading-4 text-sky-400 shrink-0">
+                Global
+            </span>
+        );
+    }
+    return (
+        <span className="inline-flex items-center rounded border border-amber-500/40 bg-amber-500/10 px-1.5 py-0 text-[10px] font-medium leading-4 text-amber-500 shrink-0">
+            Local
+        </span>
+    );
+}
 
 const buttonVariants = cva(
     `group inline-flex h-10 w-max items-center justify-center rounded-md px-4 py-2 text-sm font-medium transition-colors focus:outline-none disabled:pointer-events-none disabled:opacity-50 ring-offset-background  focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2`,
@@ -82,6 +98,11 @@ function HeaderMenuItem(props: HeaderMenuLinkProps) {
 //NOTE: breaking NavigationMenuItem into a separate menu because the dropdown is positioned wrong otherwise
 export default function DesktopNavbar() {
     const { hasPerm } = useAdminPerms();
+    const activeServer = useActiveServerSummary();
+    const isIsolatedDb = activeServer?.dbMode === 'isolated';
+    const dbScopeTitle = isIsolatedDb
+        ? 'Local (Isolated DB): stored only in this server profile'
+        : 'Shared DB: shared across servers configured with Shared DB mode';
 
     return (
         <div className='space-x-1 flex flex-row select-none'>
@@ -92,22 +113,28 @@ export default function DesktopNavbar() {
                         <div className="ml-1 mb-2 rounded-md size-2 bg-accent" />
                     </DynamicNewItem> */}
                     <HeaderMenuItem href="/players">
-                        Players
+                        <span title={dbScopeTitle}>Players</span>
                     </HeaderMenuItem>
                     <HeaderMenuItem href="/history">
-                        History
+                        <span title={dbScopeTitle}>History</span>
                     </HeaderMenuItem>
                     <HeaderMenuItem href="/insights/player-drops">
-                        Player Drops
+                        <span title="Local: per-server metrics">Player Drops</span>
                     </HeaderMenuItem>
                     <HeaderMenuItem href="/allowlist">
-                        Allowlist
+                        <span title={dbScopeTitle}>Allowlist</span>
                     </HeaderMenuItem>
                     <HeaderMenuItem href="/admins" disabled={!hasPerm('manage.admins')}>
-                        Admins
+                        <span className="flex items-center gap-1.5" title="Global: panel-wide admin accounts with per-server permission overrides">
+                            Admins
+                            <span className="hidden xl:inline-flex"><ScopeTag scope="global" /></span>
+                        </span>
                     </HeaderMenuItem>
                     <HeaderMenuItem href="/settings" disabled={!hasPerm('settings.view')}>
-                        Settings
+                        <span className="flex items-center gap-1.5" title="Local: settings for this server instance only">
+                            Settings
+                            <span className="hidden xl:inline-flex"><ScopeTag scope="local" /></span>
+                        </span>
                     </HeaderMenuItem>
                 </NavigationMenuList>
             </NavigationMenu>
@@ -126,39 +153,44 @@ export default function DesktopNavbar() {
                         >
                             System
                         </NavigationMenuTrigger>
-                        <NavigationMenuContent className="flex flex-col gap-2 p-4 list-none">
+                        <NavigationMenuContent className="flex flex-col gap-1.5 p-3 list-none">
                             <HeaderMenuLink
-                                className="w-36 justify-start"
+                                className="w-56 justify-between px-3"
                                 href="/servers"
                                 disabled={!hasPerm('manage.servers')}
                             >
-                                Servers &amp; Global
+                                <span>Servers &amp; Global</span>
+                                <ScopeTag scope="global" />
                             </HeaderMenuLink>
                             <HeaderMenuLink
-                                className="w-36 justify-start"
+                                className="w-56 justify-between px-3"
                                 href="/system/master-actions"
                             >
-                                Master Actions
+                                <span>Master Actions</span>
+                                <ScopeTag scope="local" />
                             </HeaderMenuLink>
                             <HeaderMenuLink
-                                className="w-36 justify-start"
+                                className="w-56 justify-between px-3"
                                 href="/system/diagnostics"
                             >
-                                Diagnostics
+                                <span>Diagnostics</span>
+                                <ScopeTag scope="local" />
                             </HeaderMenuLink>
                             <HeaderMenuLink
-                                className="w-36 justify-start"
+                                className="w-56 justify-between px-3"
                                 href="/system/console-log"
                                 disabled={!hasPerm('txadmin.log.view')}
                             >
-                                Console Log
+                                <span>Console Log</span>
+                                <ScopeTag scope="local" />
                             </HeaderMenuLink>
                             <HeaderMenuLink
-                                className="w-36 justify-start"
+                                className="w-56 justify-between px-3"
                                 href="/system/action-log"
                                 disabled={!hasPerm('txadmin.log.view')}
                             >
-                                Action Log
+                                <span>Action Log</span>
+                                <ScopeTag scope="local" />
                             </HeaderMenuLink>
                         </NavigationMenuContent>
                     </NavigationMenuItem>

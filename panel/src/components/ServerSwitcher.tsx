@@ -105,11 +105,16 @@ export default function ServerSwitcher({ className }: { className?: string }) {
                     <>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
-                            className="cursor-pointer"
+                            className="cursor-pointer flex items-center justify-between gap-2"
                             onClick={() => setLocation('/servers')}
                         >
-                            <ServerCogIcon className="mr-2 h-4 w-4" />
-                            Manage Servers &amp; Global Settings
+                            <span className="flex items-center">
+                                <ServerCogIcon className="mr-2 h-4 w-4" />
+                                Manage Servers &amp; Global
+                            </span>
+                            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded border border-sky-500/40 bg-sky-500/10 text-sky-400">
+                                Global
+                            </span>
                         </DropdownMenuItem>
                         <DropdownMenuItem
                             className="cursor-pointer text-primary focus:text-primary"
