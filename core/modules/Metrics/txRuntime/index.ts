@@ -5,11 +5,16 @@ import { MultipleCounter, QuantileArray } from '../statsUtils';
 import { txEnv, txHostConfig } from '@core/globalData';
 import { getHostStaticData } from '@lib/diagnostics';
 import fatalError from '@lib/fatalError';
+import got from '@lib/got';
+import { txApiUrl } from '@lib/txApi';
+import { serverContextStorage } from '@core/multiServer/context';
+import type ServerInstance from '@core/multiServer/ServerInstance';
 const console = consoleFactory(modulename);
 
 
 //Consts
-const JWE_VERSION = 13;
+const STATS_VERSION = 13;
+const TELEMETRY_INTERVAL = 4 * 60 * 60_000;
 const statsPublicKeyPem = `-----BEGIN PUBLIC KEY-----
 MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA2NCbB5DvpR7F8qHF9SyA
 xJKv9lpGO2PiU5wYUmEQaa0IUrUZmQ8ivsoOyCZOGKN9PESsVyqZPx37fhtAIqNo
@@ -31,7 +36,9 @@ const jweHeader = {
  */
 export default class TxRuntimeMetrics {
     public readonly timers: NodeJS.Timeout[] = [];
+    private readonly ownerServer: ServerInstance | undefined;
     #publicKey: jose.KeyLike | undefined;
+    #tmpTelemetryIdentity: { serverId: number, ownerId: number, ownerName: string } | undefined;
 
     #fxServerBootSeconds: number | false = false;
     public readonly loginOrigins = new MultipleCounter();
@@ -61,19 +68,36 @@ export default class TxRuntimeMetrics {
     };
 
     constructor() {
+        this.ownerServer = serverContextStorage.getStore();
         setImmediate(() => {
-            this.loadStatsPublicKey();
+            this.inServerContext(() => this.loadStatsPublicKey());
         });
 
         //Delaying this because host static data takes 10+ seconds to be set
-        setTimeout(() => {
-            this.refreshHbData().catch((e) => { });
-        }, 15_000);
+        this.timers.push(setTimeout(() => {
+            this.inServerContext(() => {
+                this.refreshHbData().catch((e) => { });
+            });
+        }, 15_000));
 
         //Cron function
         this.timers.push(setInterval(() => {
-            this.refreshHbData().catch((e) => { });
+            this.inServerContext(() => {
+                this.refreshHbData().catch((e) => { });
+            });
         }, 60_000));
+
+        //Telemetry submissions, the first one 5 to 15 minutes after boot
+        this.timers.push(setTimeout(() => {
+            this.inServerContext(() => this.submitTelemetry());
+            this.timers.push(setInterval(() => {
+                this.inServerContext(() => this.submitTelemetry());
+            }, TELEMETRY_INTERVAL));
+        }, (5 + Math.random() * 10) * 60_000));
+    }
+
+    private inServerContext<T>(fn: () => T): T {
+        return this.ownerServer ? this.ownerServer.runInContext(fn) : fn();
     }
 
 
@@ -102,6 +126,26 @@ export default class TxRuntimeMetrics {
 
 
     /**
+     * FIXME: temporary, until txAdmin gets its txApi token from the portal API.
+     * Called by FxMonitor on boot with the sv_licenseKeyToken from /info.json,
+     * formatted as `<serverId>x<nonce>_<ownerId>:<signature>`.
+     */
+    tmpRegisterLicenseKeyToken(token: string | undefined) {
+        const match = token && /^(\d+)x[0-9a-wyz]+_(\d+):[0-9a-f]+$/.exec(token);
+        if (!match) {
+            this.#tmpTelemetryIdentity = undefined;
+            console.verbose.warn('No valid sv_licenseKeyToken, telemetry will not be submitted.');
+            return;
+        }
+        this.#tmpTelemetryIdentity = {
+            serverId: parseInt(match[1]),
+            ownerId: parseInt(match[2]),
+            ownerName: 'unknown',
+        };
+    }
+
+
+    /**
      * Called by FxMonitor to keep track of the fxserver restart reasons
      */
     registerFxserverRestart(reason: keyof typeof this.monitorStats.restartReasons) {
@@ -120,7 +164,7 @@ export default class TxRuntimeMetrics {
 
 
     /**
-     * Processes general txadmin stuff to generate the HB data.
+     * Processes general txadmin stuff to generate the stats data.
      * 
      * Stats Version Changelog:
      * 6: added txStatsData.randIDFailures
@@ -145,6 +189,54 @@ export default class TxRuntimeMetrics {
      *     ...
      * ]
      */
+    getStatsData() {
+        const hostData = getHostStaticData();
+        return {
+            //Static
+            providerName: txHostConfig.providerName,
+            isZapHosting: txEnv.isZapHosting,
+            isPterodactyl: txEnv.isPterodactyl,
+            osDistro: hostData.osDistro,
+            hostCpuModel: `${hostData.cpu.manufacturer} ${hostData.cpu.brand}`,
+
+            //Passive runtime data
+            fxServerBootSeconds: this.#fxServerBootSeconds,
+            loginOrigins: this.loginOrigins,
+            loginMethods: this.loginMethods,
+            botCommands: txConfig.discordBot.enabled
+                ? this.botCommands
+                : false,
+            menuCommands: txConfig.gameFeatures.menuEnabled
+                ? this.menuCommands
+                : false,
+            banCheckTime: txConfig.banlist.enabled
+                ? this.banCheckTime
+                : false,
+            whitelistCheckTime: txConfig.whitelist.mode !== 'disabled'
+                ? this.whitelistCheckTime
+                : false,
+            playersTableSearchTime: this.playersTableSearchTime,
+            historyTableSearchTime: this.historyTableSearchTime,
+
+            //Settings & stuff
+            adminCount: Array.isArray(txCore.adminStore.admins) ? txCore.adminStore.admins.length : 1,
+            banCheckingEnabled: txConfig.banlist.enabled,
+            whitelistMode: txConfig.whitelist.mode,
+            recipeName: txCore.cacheStore.get('deployer:recipe') ?? 'not_in_cache',
+            tmpConfigFlags: Object.entries(txConfig.gameFeatures)
+                .filter(([key, value]) => value)
+                .map(([key]) => key),
+
+            //Processed stuff
+            playerDb: txCore.database.stats.getDatabaseStats(),
+            perfSummary: txCore.metrics.svRuntime.getServerPerfSummary(),
+        };
+    }
+
+
+    /**
+     * Encrypts the stats data to generate the HB data.
+     */
     async refreshHbData() {
         //Make sure publicKey is loaded
         if (!this.#publicKey) {
@@ -154,60 +246,40 @@ export default class TxRuntimeMetrics {
 
         //Generate HB data
         try {
-            const hostData = getHostStaticData();
-
-            //Prepare stats data
-            const statsData = {
-                //Static
-                providerName: txHostConfig.providerName,
-                isZapHosting: txEnv.isZapHosting,
-                isPterodactyl: txEnv.isPterodactyl,
-                osDistro: hostData.osDistro,
-                hostCpuModel: `${hostData.cpu.manufacturer} ${hostData.cpu.brand}`,
-
-                //Passive runtime data
-                fxServerBootSeconds: this.#fxServerBootSeconds,
-                loginOrigins: this.loginOrigins,
-                loginMethods: this.loginMethods,
-                botCommands: txConfig.discordBot.enabled
-                    ? this.botCommands
-                    : false,
-                menuCommands: txConfig.gameFeatures.menuEnabled
-                    ? this.menuCommands
-                    : false,
-                banCheckTime: txConfig.banlist.enabled
-                    ? this.banCheckTime
-                    : false,
-                whitelistCheckTime: txConfig.whitelist.mode !== 'disabled'
-                    ? this.whitelistCheckTime
-                    : false,
-                playersTableSearchTime: this.playersTableSearchTime,
-                historyTableSearchTime: this.historyTableSearchTime,
-
-                //Settings & stuff
-                adminCount: Array.isArray(txCore.adminStore.admins) ? txCore.adminStore.admins.length : 1,
-                banCheckingEnabled: txConfig.banlist.enabled,
-                whitelistMode: txConfig.whitelist.mode,
-                recipeName: txCore.cacheStore.get('deployer:recipe') ?? 'not_in_cache',
-                tmpConfigFlags: Object.entries(txConfig.gameFeatures)
-                    .filter(([key, value]) => value)
-                    .map(([key]) => key),
-
-                //Processed stuff
-                playerDb: txCore.database.stats.getDatabaseStats(),
-                perfSummary: txCore.metrics.svRuntime.getServerPerfSummary(),
-            };
-
-            //Prepare output
-            const encodedHbData = new TextEncoder().encode(JSON.stringify(statsData));
+            const encodedHbData = new TextEncoder().encode(JSON.stringify(this.getStatsData()));
             const jwe = await new jose.CompactEncrypt(encodedHbData)
                 .setProtectedHeader(jweHeader)
                 .encrypt(this.#publicKey);
-            this.currHbData = JSON.stringify({ '$statsVersion': JWE_VERSION, jwe });
+            this.currHbData = JSON.stringify({ '$statsVersion': STATS_VERSION, jwe });
         } catch (error) {
             console.verbose.error('Error while updating stats data.');
             console.verbose.dir(error);
             this.currHbData = JSON.stringify({ error: (error as Error).message });
+        }
+    }
+
+
+    /**
+     * Submits the stats data to txApi.
+     */
+    async submitTelemetry() {
+        if (!this.#tmpTelemetryIdentity) return;
+        try {
+            const resp = await got.post(`${txApiUrl}/telemetry/v1/submit`, {
+                json: {
+                    ...this.#tmpTelemetryIdentity,
+                    txaVersion: txEnv.txaVersion,
+                    fxsVersion: txEnv.fxsVersion.toString(),
+                    schema: STATS_VERSION.toString(),
+                    data: this.getStatsData(),
+                },
+                throwHttpErrors: false,
+            });
+            if (resp.statusCode !== 204) {
+                console.verbose.warn(`Telemetry submission failed with HTTP ${resp.statusCode}: ${resp.body}`);
+            }
+        } catch (error) {
+            console.verbose.warn(`Telemetry submission failed: ${(error as Error).message}`);
         }
     }
 };

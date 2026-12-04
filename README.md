@@ -20,7 +20,7 @@
 
 This fork enhances **txAdmin** with native single-port multi-server orchestration, per-server admin permissions, global Discord OAuth2 authentication, programmatic Lua restart exports, and enterprise security hardening.
 
-### 🌟 What's New in This Fork (`v8.1.2`):
+### 🌟 What's New in This Fork (`v8.1.3`):
 
 1. **Single-Port Multi-Server Architecture (`:40120` & `/s/:slug`):**
    - **Unified Panel & Server Switcher**: Manage multiple FXServer instances from a single txAdmin web interface (`:40120`). Switch servers instantly from the top-bar switcher with live health status, player counts, and slot limits (`playerCount/maxClients`).
