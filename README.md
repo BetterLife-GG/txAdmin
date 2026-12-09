@@ -20,19 +20,24 @@
 
 This fork enhances **txAdmin** with native single-port multi-server orchestration, per-server admin permissions, global Discord OAuth2 authentication, programmatic Lua restart exports, and enterprise security hardening.
 
-### 🌟 What's New in This Fork (`v8.1.3`):
+### 🌟 What's New in This Fork (`v8.2.0`):
 
-1. **Single-Port Multi-Server Architecture (`:40120` & `/s/:slug`):**
+1. **Nuxt 3 BetterLife Web Panel & Extended Server Tooling:**
+   - **Rebuilt Nuxt 3 + Tailwind Web Panel**: Faster static-generated UI with Global Overview, Live Monitor, Surveillance, World Scripts, Database Explorer, and integrated `blAdmin` / `blRuncode` controls.
+   - **Customizable In-Game Notifications (`Settings → Game Notifications`)**: Live visual style editor with presets for in-game **Announcements** and **Direct Messages** (colors, gradients, borders, blur, opacity, typography, position, icons, sound, duration, title templates with `{author}`) synced live to connected players without server restart.
+   - **Configurable Restart Author & Deduplicated Scheduler**: Defaults scheduled restart broadcasts to **`Serwer`** instead of `txAdmin` (editable per server), and prevents duplicate `scheduledRestart` announcements from timer overlap or dual Lua/HTTP dispatch.
+
+2. **Single-Port Multi-Server Architecture (`:40120` & `/s/:slug`):**
    - **Unified Panel & Server Switcher**: Manage multiple FXServer instances from a single txAdmin web interface (`:40120`). Switch servers instantly from the top-bar switcher with live health status, player counts, and slot limits (`playerCount/maxClients`).
    - **URL Slug Routing & Lifecycle Management (`/servers`)**: Every instance runs under `/s/<slug>/...` with isolated configs, logs, schedulers, Discord bots, and `roomName#serverSlug` WebSocket rooms. Create new profiles, import existing `txData` profiles, rename Display Names and URL slugs, set `customFxsPath`, toggle `autoStart`, or remove instances from the UI.
    - **Shared vs Isolated Database Modes**: Choose per server between **Shared Database** (global bans, warns & allowlist across instances) or **Isolated Database** (`playersDB.json` per profile), while retaining env-based `TXHOST_PLAYERS_DB_PATH`, `TXHOST_ADMINS_FILE_PATH`, `TXHOST_PROFILE`, and `TXHOST_LUACOM_TOKEN` compatibility.
    - **Clear Scope Separation**: Dedicated **Global** vs **Local** vs **Shared/Local DB** badges across the navbar, sidebar, Settings cards, Admins, and Global Settings (`txData/globalConfig.json`).
 
-2. **Per-Server Admin Access & Global Discord OAuth2:**
+3. **Per-Server Admin Access & Global Discord OAuth2:**
    - **Granular Multi-Server Permissions**: Restrict staff members to specific servers (`allowedServers`) or `*`, and configure optional **per-server permission overrides** on top of global Base Permissions—with server display names shown alongside `/s/<slug>` labels.
    - **Global Discord OAuth2 Login**: Configure a single Discord Application (`Client ID` / `Client Secret`) globally in `System → Servers & Global` (redirect URI: `/login/discord/callback`), with state CSRF validation, automatic Discord avatar sync, and **7-day** persistent sessions for Discord and password logins.
 
-3. **Lua Restart Scheduler Exports & Events (`resource/sv_schedule.lua`):**
+4. **Lua Restart Scheduler Exports & Events (`resource/sv_schedule.lua`):**
    - Schedule, inspect, or cancel txAdmin server restarts directly from FXServer Lua resources (supports both coroutine return values and optional callbacks):
      - `exports.monitor:scheduleRestart(time, reason, cb)` / `txAdmin:scheduleRestart`
      - `exports.monitor:cancelRestart(reason, cb)` / `txAdmin:cancelRestart`
@@ -40,7 +45,7 @@ This fork enhances **txAdmin** with native single-port multi-server orchestratio
      - `exports.monitor:restartServer(reason, cb)` / `txAdmin:restartServer`
    - Includes `txaScheduleRestart` server console commands.
 
-4. **Security Hardening, Reverse Proxy & Linux Fixes:**
+5. **Security Hardening, Reverse Proxy & Linux Fixes:**
    - **Security Hardening**: Privilege escalation guards across `allowedServers` and `serverPermissions`, strict `importProfileName` traversal & `customFxsPath` checks, `manage.servers`-only access to global OAuth secrets, and Zod request validation on multi-server endpoints.
    - **Reverse Proxy Real-IP Resolution**: Supports `CF-Connecting-IP`, `X-Real-IP`, and `X-Forwarded-For` from trusted local reverse proxies (full IPv4/IPv6 support via `net.isIP`) to prevent rate-limiter lockouts without opening header spoofing.
    - **Reliability & Linux Fixes**: Removed hardcoded prerelease expiration cutoff (`checkPreRelease.ts`), fixed Linux path case-sensitivity, static asset `ENOENT` fault-tolerance, and `AsyncLocalStorage` preservation across async HTTP health/metrics checks.
