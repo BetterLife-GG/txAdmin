@@ -6,8 +6,8 @@
     <meta charset="utf-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, shrink-to-fit=no">
-    <meta name="description" content="txAdmin - remotely Manage & Monitor your GTA5 FiveM Server">
-    <meta name="author" content="André Tabarra">
+    <meta name="description" content="BetterLife - Server Setup">
+    <meta name="author" content="BetterLife">
     <title><%= headerTitle %></title>
     <link href="css/simple-line-icons.css?txVer=<%= txAdminVersion %>" rel="stylesheet">
     <link href="css/coreui.min.css?txVer=<%= txAdminVersion %>" rel="stylesheet">
@@ -145,7 +145,7 @@
                             <li class="step <%= skipServerName ? 'done' : 'active' %>">
                                 <div class="step-title waves-effect">Server Name</div>
                                 <div class="step-content">
-                                    A <strong>short</strong> server name to be used in txAdmin interface and
+                                    A <strong>short</strong> server name to be used in BetterLife interface and
                                     Chat/Discord messages.
                                     <input type="text" class="form-control mt-2" id="frmName" maxlength="18"
                                         minlength="1" placeholder="Happy Server" value="<%= serverName %>" required>
@@ -249,13 +249,7 @@
                                     <!-- explain and show some doc links -->
                                     <div class="d-none" id="s4CustomTemplateDiv">
                                         <p>
-                                            In the next page you will be prompted to insert your custom Recipe. <br>
-                                            If you are developing your own recipes, we highly recommend you to check the following:
-                                            <ul class="font-weight-bold">
-                                                <li><a href="https://github.com/tabarra/txAdmin/blob/master/docs/recipe.md" target="_blank" rel="noopener">Recipe Documentation</a></li>
-                                                <li><a href="https://github.com/tabarra/txAdmin-recipes" target="_blank" rel="noopener">Example Recipes</a></li>
-                                                <li><a href="https://discord.gg/NsXGTszYjK" target="_blank" rel="noopener">Discord Support</a></li>
-                                            </ul>
+                                            In the next page you will be prompted to insert your custom Recipe.
                                         </p>
                                         
                                         <div class="step-actions">
@@ -386,7 +380,7 @@
         const deployerEngineVersion = parseInt('<%= deployerEngineVersion %>');
         const skipServerName = ('<%= skipServerName %>' === 'true');
         const SPINNER_HTMLSized = `<div style="min-height: 250px; margin: auto;">${SPINNER_HTML}</div>`;
-        const connectErrorMessage = `<b>Unable to connect to txAdmin.</b> <br> If you closed it, please start again and retry.`;
+        const connectErrorMessage = `<b>Unable to connect to BetterLife.</b> <br> If you closed it, please start again and retry.`;
 
         //Vars
         const suggestions = {};
@@ -639,7 +633,7 @@
                         });
                         if(hasIncompatible){
                             const warningNode = document.createElement("span");
-                            warningNode.innerHTML = `Some recipes are not compatible with your txAdmin version.<br> Please update txAdmin to be able to use them.`;
+                            warningNode.innerHTML = `Some recipes are not compatible with your BetterLife version.<br> Please update BetterLife to be able to use them.`;
                             warningNode.classList.add('text-danger', 'font-weight-bold', 'ml-3');
                             s4PopularTemplateRow.appendChild(warningNode);
                         }

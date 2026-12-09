@@ -1,7 +1,7 @@
 {
-    "name": "txadmin-nui",
+    "name": "betterlife-nui",
     "version": "1.0.0",
-    "description": "The NUI package contains all the in-game interface (menu and warn page) of txAdmin.",
+    "description": "In-game announcement and direct message notifications for BetterLife.",
     "main": "index.js",
     "type": "module",
     "scripts": {

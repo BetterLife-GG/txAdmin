@@ -56,6 +56,8 @@ export default class FxScheduler {
     private nextTempSchedule: RestartInfo | false = false;
     private calculatedNextRestartMinuteFloorTs: number | false = false;
     private nextSkip: number | false = false;
+    private lastWarnedKey: string | null = null;
+    private lastTriggeredMinuteTs: number | null = null;
     private readonly ownerServer: ServerInstance | undefined;
 
     constructor() {
@@ -65,13 +67,18 @@ export default class FxScheduler {
             this.inServerContext(() => this.checkSchedule());
         });
 
-        //Cron Function 
+        //Cron Function (15s tick with per-(target,distMins) deduplication to avoid drift skips or duplicate alerts)
+        let lastStatusPushMinuteTs: number | null = null;
         this.timers.push(setInterval(() => {
             this.inServerContext(() => {
                 this.checkSchedule();
-                txCore.webServer.webSocket.pushRefresh('status');
+                const currMinuteTs = new Date().setSeconds(0, 0);
+                if (lastStatusPushMinuteTs !== currMinuteTs) {
+                    lastStatusPushMinuteTs = currMinuteTs;
+                    txCore.webServer.webSocket.pushRefresh('status');
+                }
             });
-        }, 60 * 1000));
+        }, 15 * 1000));
     }
 
     private inServerContext<T>(fn: () => T): T {
@@ -85,6 +92,7 @@ export default class FxScheduler {
     handleConfigUpdate(updatedConfigs: UpdateConfigKeySet) {
         this.nextSkip = false;
         this.nextTempSchedule = false;
+        this.lastWarnedKey = null;
         this.checkSchedule();
         txCore.webServer.webSocket.pushRefresh('status');
     }
@@ -173,6 +181,7 @@ export default class FxScheduler {
         } else {
             this.nextSkip = false;
         }
+        this.lastWarnedKey = null;
 
         //This is needed to refresh this.calculatedNextRestartMinuteFloorTs
         this.checkSchedule();
@@ -238,6 +247,7 @@ export default class FxScheduler {
             string: scheduledString,
             minuteFloorTs: scheduledMinuteFloorTs,
         };
+        this.lastWarnedKey = null;
 
         //This is needed to refresh this.calculatedNextRestartMinuteFloorTs
         this.checkSchedule();
@@ -293,6 +303,11 @@ export default class FxScheduler {
 
         //Checking if server restart or warning time
         if (nextDistMins === 0) {
+            if (this.lastTriggeredMinuteTs === thisMinuteTs) {
+                return;
+            }
+            this.lastTriggeredMinuteTs = thisMinuteTs;
+
             //restart server
             this.triggerServerRestart(
                 `scheduled restart at ${nextRestart.string}`,
@@ -308,8 +323,15 @@ export default class FxScheduler {
 
             //reset next scheduled
             this.nextTempSchedule = false;
+            this.lastWarnedKey = null;
 
         } else if (scheduleWarnings.includes(nextDistMins)) {
+            const warnKey = `${nextRestart.minuteFloorTs}:${nextDistMins}`;
+            if (this.lastWarnedKey === warnKey) {
+                return;
+            }
+            this.lastWarnedKey = warnKey;
+
             const tOptions = {
                 smart_count: nextDistMins,
                 servername: txConfig.general.serverName,

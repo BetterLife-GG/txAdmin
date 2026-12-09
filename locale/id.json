@@ -34,8 +34,8 @@
     "whitelist_messages": {
         "admin_only": {
             "mode_title": "Server ini dalam mode <strong>Admin-only</strong>.",
-            "insufficient_ids": "Anda tidak memiliki identifier <code>discord</code> atau <code>fivem</code>, dan setidaknya salah satu dari mereka diperlukan untuk memverifikasi apakah Anda adalah administrator txAdmin.",
-            "deny_message": "Identifier Anda tidak terdaftar sebagai administrator txAdmin."
+            "insufficient_ids": "Anda tidak memiliki identifier <code>discord</code> atau <code>fivem</code>, dan setidaknya salah satu dari mereka diperlukan untuk memverifikasi apakah Anda adalah administrator BetterLife.",
+            "deny_message": "Identifier Anda tidak terdaftar sebagai administrator BetterLife."
         },
         "guild_member": {
             "mode_title": "Server ini dalam mode <strong>Whitelist Anggota Discord server</strong>.",
@@ -74,12 +74,12 @@
     },
     "nui_menu": {
         "misc": {
-            "help_message": "Menu txAdmin diaktifkan, ketik /tx untuk membukanya.\nAnda juga dapat mengatur keybind di [Pengaturan Game > Key Bindings > FiveM > Menu: Buka Halaman Utama].",
-            "menu_not_admin": "Identifier Anda tidak cocok dengan admin yang terdaftar di txAdmin.\nJika Anda terdaftar di txAdmin, buka Admin Manager dan pastikan identifier Anda sudah disimpan.",
-            "menu_auth_failed": "Autentikasi Menu txAdmin gagal dengan alasan: %{reason}",
+            "help_message": "Menu BetterLife diaktifkan, ketik /tx untuk membukanya.\nAnda juga dapat mengatur keybind di [Pengaturan Game > Key Bindings > FiveM > Menu: Buka Halaman Utama].",
+            "menu_not_admin": "Identifier Anda tidak cocok dengan admin yang terdaftar di BetterLife.\nJika Anda terdaftar di BetterLife, buka Admin Manager dan pastikan identifier Anda sudah disimpan.",
+            "menu_auth_failed": "Autentikasi Menu BetterLife gagal dengan alasan: %{reason}",
             "no_perms": "Anda tidak memiliki izin ini.",
             "unknown_error": "Terjadi kesalahan yang tidak diketahui.",
-            "not_enabled": "Menu txAdmin tidak diaktifkan! Anda dapat mengaktifkannya di halaman pengaturan txAdmin.",
+            "not_enabled": "Menu BetterLife tidak diaktifkan! Anda dapat mengaktifkannya di halaman pengaturan BetterLife.",
             "announcement_title": "Pengumuman Server oleh %{author}:",
             "directmessage_title": "DM dari admin %{author}:",
             "dialog_empty_input": "Anda tidak dapat memasukkan input kosong.",

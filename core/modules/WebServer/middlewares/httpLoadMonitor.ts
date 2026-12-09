@@ -33,7 +33,7 @@ const checkHttpLoad = () => {
 
         if (requestsPerMinute > HIGH_LOAD_RPM) {
             isUnderHighLoad = true;
-            console.warn(`txAdmin is under high HTTP load: ~${Math.round(requestsPerMinute / 1000)}k reqs/min.`);
+            console.warn(`BetterLife panel is under high HTTP load: ~${Math.round(requestsPerMinute / 1000)}k reqs/min.`);
         } else {
             isUnderHighLoad = false;
             // console.debug(`${requestsPerMinute.toLocaleString()} rpm`);
@@ -49,7 +49,6 @@ const checkHttpLoad = () => {
                 `Node.js's V8 engine heap is almost full: ${heapPct.toFixed(2)}% (${heapUsed}/${heapLimit})`,
                 `All HTTP requests will be blocked for the next ${REQ_BLOCKER_DURATION} seconds to prevent a crash.`,
                 'Make sure you have a proper firewall setup and/or a reverse proxy with rate limiting.',
-                'You can join https://discord.gg/txAdmin for support.'
             ]);
             //Resetting counter
             reqCounter = 0;

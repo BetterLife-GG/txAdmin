@@ -262,11 +262,11 @@ export default class FxMonitor {
 
         //Check if process was frozen
         if (this.swLastStatusUpdate.isOver(10)) {
-            console.error(`txAdmin was frozen for ${this.swLastStatusUpdate.elapsed - 1} seconds for unknown reason (random issue, VPS Lag, DDoS, etc).`);
+            console.error(`BetterLife monitor was frozen for ${this.swLastStatusUpdate.elapsed - 1} seconds for unknown reason (random issue, VPS Lag, DDoS, etc).`);
             this.swLastStatusUpdate.restart();
             return {
                 action: 'SKIP',
-                reason: 'txAdmin was frozen',
+                reason: 'BetterLife monitor was frozen',
             }
         }
         this.swLastStatusUpdate.restart();
@@ -460,7 +460,7 @@ export default class FxMonitor {
 
             // Dispatch `txAdmin:events:announcement`
             txCore.fxRunner.sendEvent('announcement', {
-                author: 'txAdmin',
+                author: 'BetterLife',
                 message: txCore.translator.t('restarter.partial_hang_warn'),
             });
         }

@@ -12,8 +12,7 @@ const console = consoleFactory(modulename);
 
 //Consts
 const footer = {
-    iconURL: 'https://cdn.discordapp.com/emojis/1062339910654246964.webp?size=96&quality=lossless',
-    text: `txAdmin ${txEnv.txaVersion}`,
+    text: `BetterLife ${txEnv.txaVersion}`,
 }
 
 
@@ -35,7 +34,7 @@ export default async (interaction: CommandInteraction) => {
     if (adminInfoFlag) {
         const admin = txCore.adminStore.getAdminByProviderUID(interaction.user.id);
         if (!admin) {
-            return await interaction.reply(embedder.danger('You cannot use the `admininfo` option if you are not a txAdmin admin.'));
+            return await interaction.reply(embedder.danger('You cannot use the `admininfo` option if you are not a BetterLife admin.'));
         } else {
             includeAdminInfo = true;
         }
@@ -79,9 +78,9 @@ export default async (interaction: CommandInteraction) => {
     //Searching for players
     const players = findPlayersByIdentifier(searchId);
     if (!players.length) {
-        return await interaction.reply(embedder.warning(`Identifier (\`${searchId}\`) does not seem to be associated to any player in the txAdmin Database.`));
+        return await interaction.reply(embedder.warning(`Identifier (\`${searchId}\`) does not seem to be associated to any player in the database.`));
     } else if (players.length > 10) {
-        return await interaction.reply(embedder.warning(`The identifier (\`${searchId}\`) is associated with more than 10 players, please use the txAdmin Web Panel to search for it.`));
+        return await interaction.reply(embedder.warning(`The identifier (\`${searchId}\`) is associated with more than 10 players, please use the BetterLife Web Panel to search for it.`));
     }
 
     //Format players

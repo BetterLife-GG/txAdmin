@@ -74,12 +74,12 @@
     },
     "nui_menu": {
         "misc": {
-            "help_message": "txAdmin Menu habilitado, digite /tx para abri-lo.\nVocê também pode configurar uma tecla atalho [Configurações do jogo > Key Bindings > FiveM > Menu: Open Main Page].",
-            "menu_not_admin": "Seus IDs não estão cadastrados como administrador no txAdmin.\nSe você tiver acesso ao txAdmin web, acesse a página Admin Manager e adicione seus IDs pro seu usuário.",
+            "help_message": "BetterLife Menu habilitado, digite /tx para abri-lo.\nVocê também pode configurar uma tecla atalho [Configurações do jogo > Key Bindings > FiveM > Menu: Open Main Page].",
+            "menu_not_admin": "Seus IDs não estão cadastrados como administrador no BetterLife.\nSe você tiver acesso ao BetterLife web, acesse a página Admin Manager e adicione seus IDs pro seu usuário.",
             "menu_auth_failed": "A autenticação do menu falhou com motivo: %{reason}",
             "no_perms": "Você não tem permissão para esta atividade.",
             "unknown_error": "Ocorreu um erro inesperado.",
-            "not_enabled": "O menu do txAdmin não está habilitado! Você pode habilita-lo na página de configurações do txAdmin web.",
+            "not_enabled": "O menu do BetterLife não está habilitado! Você pode habilita-lo na página de configurações do BetterLife web.",
             "announcement_title": "Aviso ao servidor por %{author}:",
             "dialog_empty_input": "Você precisa digitar alguma coisa.",
             "directmessage_title": "DM do admin %{author}:",

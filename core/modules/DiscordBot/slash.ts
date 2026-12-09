@@ -14,7 +14,7 @@ const statusCommand: ApplicationCommandDataResolvable = {
         {
             type: ApplicationCommandOptionType.Subcommand,
             name: 'remove',
-            description: 'Removes the configured persistent txAdmin status embed.'
+            description: 'Removes the configured persistent BetterLife status embed.'
         }
     ]
 }

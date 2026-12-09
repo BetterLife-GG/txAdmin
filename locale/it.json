@@ -35,7 +35,7 @@
         "admin_only": {
             "mode_title": "Questo server è in modalità <strong>Solo-Admin</strong>.",
             "insufficient_ids": "Non siamo riusciti a recuperare il tuo identificatore <code>discord</code> o il tuo identificatore <code>fivem</code>, almeno uno degli identificatori è necessario per verificare che tu sia un Amministratore.",
-            "deny_message": "I tuoi identificatori non sono assegnati a nessun account amministratore su txAdmin."
+            "deny_message": "I tuoi identificatori non sono assegnati a nessun account amministratore su BetterLife."
         },
         "guild_member": {
             "mode_title": "Questo server è in modalità <strong>Discord Member Whitelist</strong>.",
@@ -74,12 +74,12 @@
     },
     "nui_menu": {
         "misc": {
-            "help_message": "txAdmin Menu attivato, scrivi /tx per aprirlo.\nPuoi bindare un tasto in [Game Settings > Key Bindings > FiveM > Menu: Open Main Page].",
-            "menu_not_admin": "I tuoi identificativi non corrispondono ad un admin registrato nel txAdmin.\nSe sei registrato al txAdmin, vai nella sezione Admin Manager e controlla che siano presenti i tuoi identificativi.",
-            "menu_auth_failed": "txAdmin Menu authentication failed with reason: %{reason}",
+            "help_message": "BetterLife Menu attivato, scrivi /tx per aprirlo.\nPuoi bindare un tasto in [Game Settings > Key Bindings > FiveM > Menu: Open Main Page].",
+            "menu_not_admin": "I tuoi identificativi non corrispondono ad un admin registrato nel BetterLife.\nSe sei registrato al BetterLife, vai nella sezione Admin Manager e controlla che siano presenti i tuoi identificativi.",
+            "menu_auth_failed": "BetterLife Menu authentication failed with reason: %{reason}",
             "no_perms": "Non hai questo permesso.",
             "unknown_error": "Si è verificato un errore sconosciuto.",
-            "not_enabled": "Il menu txAdmin non è attivo! Puoi attivarlo dalle impostazioni del txAdmin.",
+            "not_enabled": "Il menu BetterLife non è attivo! Puoi attivarlo dalle impostazioni del BetterLife.",
             "announcement_title": "Annuncio da %{author}:",
             "dialog_empty_input": "Non puoi dare un input vuoto.",
             "directmessage_title": "DM dall'admin %{author}:",

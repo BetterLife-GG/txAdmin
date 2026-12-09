@@ -20,6 +20,7 @@ export class AuthedAdmin {
     public readonly serverPermissions: Record<string, string[]>;
     public readonly isTempPassword: boolean;
     public readonly profilePicture: string | undefined;
+    public readonly discordId: string | undefined;
     public readonly csrfToken?: string;
 
     constructor(vaultAdmin: any, csrfToken?: string) {
@@ -35,13 +36,15 @@ export class AuthedAdmin {
         this.isTempPassword = (typeof vaultAdmin.password_temporary !== 'undefined');
         this.csrfToken = csrfToken;
 
+        if (vaultAdmin.providers?.discord?.id || vaultAdmin.providers?.discord?.identifier) {
+            const rawDiscordId = String(vaultAdmin.providers.discord.id || vaultAdmin.providers.discord.identifier);
+            this.discordId = rawDiscordId.replace(/^discord:/, '');
+        }
         const cachedPfp = txGlobal.adminStore?.getAdminPicture?.(vaultAdmin.name);
         if (typeof cachedPfp === 'string') {
             this.profilePicture = cachedPfp;
-        } else if (vaultAdmin.providers?.discord?.id || vaultAdmin.providers?.discord?.identifier) {
-            const rawDiscordId = String(vaultAdmin.providers.discord.id || vaultAdmin.providers.discord.identifier);
-            const discordId = rawDiscordId.replace(/^discord:/, '');
-            this.profilePicture = getDiscordAvatarUrl({ id: discordId });
+        } else if (this.discordId) {
+            this.profilePicture = getDiscordAvatarUrl({ id: this.discordId });
             txGlobal.adminStore?.setAdminPicture?.(vaultAdmin.name, this.profilePicture);
         } else {
             this.profilePicture = undefined;
@@ -129,6 +132,19 @@ export class AuthedAdmin {
             return false;
         }
         return true;
+    }
+
+    /**
+     * Resolves requested server slug if accessible, otherwise falls back to first accessible server
+     */
+    public resolveAccessibleServerSlug(requestedSlug?: string): string | undefined {
+        if (typeof requestedSlug === 'string' && requestedSlug.trim()) {
+            const normalized = requestedSlug.trim().toLowerCase();
+            if (txGlobal.serverManager?.getBySlug(normalized) && this.hasServerAccess(normalized)) {
+                return normalized;
+            }
+        }
+        return txGlobal.serverManager?.getServerSummaries(this)[0]?.slug;
     }
 
     /**

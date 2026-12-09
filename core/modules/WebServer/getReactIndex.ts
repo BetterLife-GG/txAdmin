@@ -139,8 +139,8 @@ export default async function getReactIndex(ctx: CtxWithVars | AuthedCtx) {
     //Prepare placeholders
     const replacers: { [key: string]: string } = {};
     replacers.basePath = `<base href="${escapeHtmlAttribute(basePath)}">`;
-    replacers.ogTitle = escapeHtmlAttribute(`txAdmin - ${txConfig.general.serverName}`);
-    replacers.ogDescripttion = escapeHtmlAttribute(`Manage & Monitor your FiveM/RedM Server with txAdmin v${txEnv.txaVersion} atop FXServer ${txEnv.fxsVersion}`);
+    replacers.ogTitle = escapeHtmlAttribute(`BetterLife - ${txConfig.general.serverName}`);
+    replacers.ogDescripttion = escapeHtmlAttribute(`Manage & Monitor your FiveM Server with BetterLife v${txEnv.txaVersion} (FXServer ${txEnv.fxsVersion})`);
     replacers.txConstsInjection = `<script>window.txConsts = ${escapeHtmlRawText(JSON.stringify(injectedConsts))};</script>`;
     replacers.devModules = txDevEnv.ENABLED ? devModulesScript : '';
 
@@ -181,18 +181,29 @@ export default async function getReactIndex(ctx: CtxWithVars | AuthedCtx) {
     }
     replacers.htmlClasses = escapeHtmlAttribute(htmlClasses);
 
-    //Replace
+    //Replace placeholders (legacy Vite index) or inject directly into Nuxt generated HTML
     let htmlOut = htmlFile;
-    for (const [placeholder, value] of Object.entries(replacers)) {
-        const replacerRegex = new RegExp(`(<!--\\s*)?{{${placeholder}}}(\\s*-->)?`, 'g');
-        htmlOut = htmlOut.replaceAll(replacerRegex, value);
+    if (htmlOut.includes('{{txConstsInjection}}')) {
+        for (const [placeholder, value] of Object.entries(replacers)) {
+            const replacerRegex = new RegExp(`(<!--\\s*)?{{${placeholder}}}(\\s*-->)?`, 'g');
+            htmlOut = htmlOut.replaceAll(replacerRegex, value);
+        }
+    } else {
+        const injectBlock = `${replacers.basePath}\n${replacers.txConstsInjection}\n${replacers.customThemesStyle}`;
+        htmlOut = htmlOut.replace(/<head([^>]*)>/i, `<head$1>\n${injectBlock}`);
+        htmlOut = htmlOut.replace(/<html([^>]*)>/i, (m, attrs) => {
+            if (/class\s*=/.test(attrs)) {
+                return `<html${attrs.replace(/class=(["']).*?\1/, `class="${replacers.htmlClasses}"`)}>`;
+            }
+            return `<html${attrs} class="${replacers.htmlClasses}">`;
+        });
     }
 
     //If in prod mode and NUI, replace the entry point with the local one
     //This is required because of how badly the WebPipe handles "large" files
     if (!txDevEnv.ENABLED) {
         const base = ctx.txVars.isWebInterface ? `./` : `nui://monitor/panel/`;
-        htmlOut = htmlOut.replaceAll(/(src|href)="\.\/(\w+)-(\w+(?:\.v\d+)?)\.(js|css)"/g, `$1="${base}$2-$3.$4"`);
+        htmlOut = htmlOut.replaceAll(/(src|href)="(\.?\/|\/)?(assets\/)?([\w_-]+)-([a-z0-9_-]+(?:\.v\d+)?)\.(js|css)"/gi, `$1="${base}$3$4-$5.$6"`);
     }
 
     return htmlOut;

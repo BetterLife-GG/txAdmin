@@ -73,7 +73,7 @@ export default class FxRunner {
         if (!txConfig.server.autoStart) return;
 
         if (!this.isConfigured) {
-            return console.warn('Please open txAdmin on the browser to configure your server.');
+            return console.warn('Please open BetterLife Panel on the browser to configure your server.');
         }
 
         if (!txCore.adminStore.hasAdmins()) {
@@ -118,7 +118,7 @@ export default class FxRunner {
     public async spawnServer(shouldAnnounce = false) {
         //If txAdmin is shutting down
         if(txManager.isShuttingDown) {
-            const msg = `Cannot start the server while txAdmin is shutting down.`;
+            const msg = `Cannot start the server while BetterLife Panel is shutting down.`;
             console.error(msg);
             return msg;
         }
@@ -183,7 +183,7 @@ export default class FxRunner {
             if ((error as any).message.includes('unreadable')) {
                 console.error('That is the file where you configure your server and start resources.');
                 console.error('You likely moved/deleted your server files or copied the txData folder from another server.');
-                console.error('To fix this issue, open the txAdmin web interface then go to "Settings > FXServer" and fix the "Server Data Folder" and "CFG File Path".');
+                console.error('To fix this issue, open the BetterLife web interface then go to "Settings > FXServer" and fix the "Server Data Folder" and "CFG File Path".');
             }
             return errMsg;
         }

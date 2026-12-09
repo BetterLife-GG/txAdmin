@@ -15,13 +15,13 @@ const console = consoleFactory();
 
 //Early process stuff
 try {
-    process.title = 'txAdmin'; //doesn't work for now
-    setupProcessHandlers();
-    checkPreRelease();
+process.title = 'BetterLife'; //doesn't work for now
+setupProcessHandlers();
+checkPreRelease();
 } catch (error) {
     fatalError.Boot(0, 'Failed early process setup.', error);
 }
-console.log(`Starting txAdmin v${txEnv.txaVersion}/b${txEnv.fxsVersionTag}...`);
+console.log(`Starting BetterLife v${txEnv.txaVersion}/b${txEnv.fxsVersionTag}...`);
 
 
 //Setting up txData & Profile
@@ -45,7 +45,7 @@ try {
     }
 } catch (error) {
     fatalError.Boot(2, [
-        `Failed to check or create the txAdmin profile folder.`,
+        `Failed to check or create the BetterLife profile folder.`,
         ['Data Path', txHostConfig.dataPath],
         ['Profile Name', txEnv.profileName],
         ['Profile Path', txEnv.profilePath],
@@ -56,11 +56,11 @@ if (isNewProfile && txEnv.profileName !== 'default') {
 }
 
 
-//Start txAdmin (have fun 😀)
+//Start BetterLife
 try {
     bootTxAdmin();
 } catch (error) {
-    fatalError.Boot(3, 'Failed to start txAdmin.', error);
+    fatalError.Boot(3, 'Failed to start BetterLife.', error);
 }
 
 
@@ -75,11 +75,11 @@ setTimeout(() => {
         if (now - hdTimer > loopElapsedLimit) {
             const lines = [
                 'Major VPS freeze/lag detected!',
-                'THIS IS NOT AN ERROR CAUSED BY TXADMIN!',
+                'THIS IS NOT AN ERROR CAUSED BY BETTERLIFE PANEL!',
             ];
             const mem = getProcessMemory();
             if (mem.heapPct > 50) {
-                lines.push(`txAdmin heap: ${Math.round(mem.heapPct)}% (${mem.heapUsed}/${mem.heapLimit}), process RSS: ${mem.rss}`);
+                lines.push(`BetterLife heap: ${Math.round(mem.heapPct)}% (${mem.heapUsed}/${mem.heapLimit}), process RSS: ${mem.rss}`);
             }
             console.majorMultilineError(lines);
         }

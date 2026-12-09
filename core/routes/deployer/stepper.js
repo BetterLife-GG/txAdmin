@@ -89,7 +89,7 @@ Make sure everything is correct in the recipe and try again.`;
             renderData.serverCFG = errorMessage;
         }
     } else {
-        return ctx.utils.renderMessage('Unknown Deployer step, please report this bug and restart txAdmin.');
+        return ctx.utils.renderMessage('Unknown Deployer step, please restart BetterLife Panel.');
     }
 
     return ctx.utils.render('standalone/deployer', renderData);

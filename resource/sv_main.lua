@@ -16,7 +16,7 @@ end
 
 local currentResName = GetCurrentResourceName()
 if currentResName ~= "monitor" then
-    debugPrint('txAdmin resource running under custom name: ' .. currentResName)
+    debugPrint('BetterLife monitor resource running under custom name: ' .. currentResName)
 end
 
 
@@ -35,7 +35,7 @@ TX_IS_SERVER_SHUTTING_DOWN = false
 
 -- Checking convars
 if TX_LUACOMHOST == "invalid" or not TX_LUACOMTOKEN or TX_LUACOMTOKEN == "invalid" then
-    txPrint('^1API Host or Pipe Token ConVars not found. Do not start this resource if not using txAdmin.')
+    txPrint('^1API Host or Pipe Token ConVars not found. Do not start this resource outside BetterLife monitor.')
     return
 end
 
@@ -89,7 +89,7 @@ end
 --- Simple stdout reply just to make sure the resource is alive
 --- this is only used in debug
 local function txaPing(source, args)
-    txPrint("Pong! (txAdmin resource is running)")
+    txPrint("Pong! (BetterLife monitor resource is running)")
     CancelEvent()
 end
 
@@ -118,13 +118,96 @@ local function txaReportResources(source, args)
         txAdminToken = TX_LUACOMTOKEN,
         resources = resources
     }
-    txPrint('Sending resources list to txAdmin.')
+    txPrint('Sending resources list to BetterLife.')
     PerformHttpRequest(url, function(httpCode, data, resultHeaders)
         local resp = tostring(data)
         if httpCode ~= 200 then
             logError("ReportResources failed with code "..httpCode.." and message: "..resp)
         end
     end, 'POST', json.encode(exData), {['Content-Type']='application/json'})
+end
+
+local function hexToString(hex)
+    return (hex:gsub('..', function(cc)
+        return string.char(tonumber(cc, 16))
+    end))
+end
+
+local function postBlBridgeIntercom(payload)
+    if TX_LUACOMHOST == 'invalid' or TX_LUACOMTOKEN == 'invalid' then return end
+    payload.txAdminToken = TX_LUACOMTOKEN
+    local url = 'http://' .. TX_LUACOMHOST .. '/intercom/blAdmin'
+    PerformHttpRequest(url, function(httpCode)
+        if httpCode ~= 200 then
+            logError('blAdmin bridge intercom failed with code ' .. tostring(httpCode))
+        end
+    end, 'POST', json.encode(payload), { ['Content-Type'] = 'application/json' })
+end
+
+AddEventHandler('txa:blBridgeResponse', function(reqId, ok, data)
+    postBlBridgeIntercom({
+        kind = 'response',
+        reqId = reqId,
+        ok = ok == true,
+        data = data,
+    })
+end)
+
+AddEventHandler('txa:blBridgeEvent', function(eventName, data)
+    postBlBridgeIntercom({
+        kind = 'event',
+        event = eventName,
+        data = data,
+    })
+end)
+
+--- Dispatches bl-admin web panel bridge calls from BetterLife Core
+local function txaBlBridge(source, args)
+    if source ~= 0 or GetInvokingResource() ~= nil then return end
+    local reqId = args[1]
+    local hexPayload = args[2]
+    if type(reqId) ~= 'string' or type(hexPayload) ~= 'string' then return end
+
+    local okHex, jsonStr = pcall(hexToString, hexPayload)
+    if not okHex or type(jsonStr) ~= 'string' then
+        return postBlBridgeIntercom({
+            kind = 'response',
+            reqId = reqId,
+            ok = false,
+            error = 'Invalid hex bridge payload',
+        })
+    end
+
+    local okDec, reqData = pcall(json.decode, jsonStr)
+    if not okDec or type(reqData) ~= 'table' then
+        return postBlBridgeIntercom({
+            kind = 'response',
+            reqId = reqId,
+            ok = false,
+            error = 'Invalid JSON bridge payload',
+        })
+    end
+
+    if GetResourceState('bl-admin') ~= 'started' then
+        return postBlBridgeIntercom({
+            kind = 'response',
+            reqId = reqId,
+            ok = false,
+            error = 'Zasób bl-admin nie jest uruchomiony na serwerze gry.',
+        })
+    end
+
+    local okCall, err = pcall(function()
+        exports['bl-admin']:HandleTxAdminBridge(reqId, reqData.method, reqData.params or {}, reqData.adminCtx or {})
+    end)
+    if not okCall then
+        postBlBridgeIntercom({
+            kind = 'response',
+            reqId = reqId,
+            ok = false,
+            error = tostring(err),
+        })
+    end
 end
 
 
@@ -153,13 +236,29 @@ end
 -- =============================================
 -- MARK: Events handling
 -- =============================================
-local txServerName = GetConvar("txAdmin-serverName", "txAdmin")
+local txServerName = GetConvar("txAdmin-serverName", "BetterLife")
 local cvHideAdminInPunishments = GetConvarBool('txAdmin-hideAdminInPunishments')
 local cvHideAdminInMessages = GetConvarBool('txAdmin-hideAdminInMessages')
 local cvHideAnnouncement = GetConvarBool('txAdmin-hideDefaultAnnouncement')
 local cvHideDirectMessage = GetConvarBool('txAdmin-hideDefaultDirectMessage')
 local cvHideWarning = GetConvarBool('txAdmin-hideDefaultWarning')
 local cvHideScheduledRestartWarning = GetConvarBool('txAdmin-hideDefaultScheduledRestartWarning')
+local cvScheduledRestartAuthor = GetConvar('txAdmin-scheduledRestartAuthor', 'Serwer')
+if cvScheduledRestartAuthor == '' then cvScheduledRestartAuthor = 'Serwer' end
+
+local function refreshNotificationConvars()
+    txServerName = GetConvar("txAdmin-serverName", "BetterLife")
+    cvHideAdminInPunishments = GetConvarBool('txAdmin-hideAdminInPunishments')
+    cvHideAdminInMessages = GetConvarBool('txAdmin-hideAdminInMessages')
+    cvHideAnnouncement = GetConvarBool('txAdmin-hideDefaultAnnouncement')
+    cvHideDirectMessage = GetConvarBool('txAdmin-hideDefaultDirectMessage')
+    cvHideWarning = GetConvarBool('txAdmin-hideDefaultWarning')
+    cvHideScheduledRestartWarning = GetConvarBool('txAdmin-hideDefaultScheduledRestartWarning')
+    local restartAuthor = GetConvar('txAdmin-scheduledRestartAuthor', 'Serwer')
+    cvScheduledRestartAuthor = (type(restartAuthor) == 'string' and restartAuthor ~= '') and restartAuthor or 'Serwer'
+end
+
+AddEventHandler('txAdmin:events:configChanged', refreshNotificationConvars)
 -- Adding all known events to the list so txaEvent can do whitelist checking
 TX_EVENT_HANDLERS = {
     -- Handled by another file
@@ -195,10 +294,11 @@ end
 --- Handler for scheduled restarts event
 --- Broadcast through an announcement that the server will restart in XX minutes
 TX_EVENT_HANDLERS.scheduledRestart = function(eventData)
+    local authorName = cvScheduledRestartAuthor or 'Serwer'
     if not cvHideScheduledRestartWarning then
-        TriggerClientEvent('txcl:showAnnouncement', -1, eventData.translatedMessage, 'txAdmin')
+        TriggerClientEvent('txcl:showAnnouncement', -1, eventData.translatedMessage, authorName)
     end
-    TriggerEvent('txsv:logger:addChatMessage', 'tx', '(Broadcast) txAdmin', eventData.translatedMessage)
+    TriggerEvent('txsv:logger:addChatMessage', 'tx', '(Broadcast) '..authorName, eventData.translatedMessage)
 end
 
 
@@ -230,18 +330,17 @@ TX_EVENT_HANDLERS.playerKicked = function(eventData)
     if eventData.target == -1 then
         txPrint("Kicking everyone: "..eventData.reason)
         for _, pid in pairs(GetPlayers()) do
-            DropPlayer(pid, '[txAdmin] ' .. eventData.dropMessage)
+            DropPlayer(pid, '[BetterLife] ' .. eventData.dropMessage)
         end
     else
         txPrint("Kicking: #"..eventData.target..": "..eventData.reason)
-        DropPlayer(eventData.target, '[txAdmin] ' .. eventData.dropMessage)
+        DropPlayer(eventData.target, '[BetterLife] ' .. eventData.dropMessage)
     end
 end
 
 
 --- Handler for player warned event
 --- Warn specific player via server ID
-local pendingWarnings = {}
 TX_EVENT_HANDLERS.playerWarned = function(eventData, isWarningNew)
     if isWarningNew == nil then isWarningNew = true end
     if cvHideWarning then return end
@@ -256,22 +355,16 @@ TX_EVENT_HANDLERS.playerWarned = function(eventData, isWarningNew)
         return
     end
 
-    pendingWarnings[tostring(eventData.targetNetId)] = eventData.actionId
-    local authorName = cvHideAdminInPunishments and txServerName or eventData.author or 'anonym'
-    TriggerClientEvent(
-        'txcl:showWarning',
-        eventData.targetNetId,
-        authorName,
-        eventData.reason,
-        eventData.actionId,
-        isWarningNew
-    )
     txPrint(string.format(
         'Warning player (#%s) %s for %s',
         eventData.targetNetId,
         eventData.targetName,
         eventData.reason
     ))
+    PrintStructuredTrace(json.encode({
+        type = 'txAdminAckWarning',
+        actionId = eventData.actionId,
+    }))
 end
 
 -- Event so the client can ack the warning
@@ -318,7 +411,7 @@ TX_EVENT_HANDLERS.playerBanned = function(eventData)
                     if searchIdentifier == playerIdentifier then
                         txPrint("[handleBanEvent] Kicking #"..playerID..": "..eventData.reason)
                         kickCount = kickCount + 1
-                        DropPlayer(playerID, '[txAdmin] ' .. eventData.kickMessage)
+                        DropPlayer(playerID, '[BetterLife] ' .. eventData.kickMessage)
                         found = true
                         break
                     end
@@ -340,7 +433,7 @@ TX_EVENT_HANDLERS.serverShuttingDown = function(eventData)
     TX_IS_SERVER_SHUTTING_DOWN = true
     local players = GetPlayers()
     for _, serverID in pairs(players) do
-        DropPlayer(serverID, '[txAdmin] ' .. eventData.message)
+        DropPlayer(serverID, '[BetterLife] ' .. eventData.message)
     end
 end
 
@@ -394,7 +487,7 @@ local function handleConnections(name, setKickReason, d)
     -- if server is shutting down
     if TX_IS_SERVER_SHUTTING_DOWN then
         CancelEvent()
-        setKickReason("[txAdmin] Server is shutting down, try again in a few seconds.")
+        setKickReason("[BetterLife] Server is shutting down, try again in a few seconds.")
         return
     end
 
@@ -407,7 +500,7 @@ local function handleConnections(name, setKickReason, d)
         local url = "http://"..TX_LUACOMHOST.."/player/checkJoin"
         local playerIds = GetPlayerIdentifiers(player)
         if not playerIds or #playerIds == 0 then
-            d.done("\n[txAdmin] This server has bans or whitelisting enabled, which requires every player to have at least one identifier, but you have none.\nIf you own this server, make sure sv_lan is disabled in your server.cfg.")
+            d.done("\n[BetterLife] This server has bans or whitelisting enabled, which requires every player to have at least one identifier, but you have none.")
             return
         end
 
@@ -419,14 +512,14 @@ local function handleConnections(name, setKickReason, d)
         }
 
         --Attempt to validate the user
-        d.update("\n[txAdmin] Checking banlist/whitelist... (0/5)")
+        d.update("\n[BetterLife] Checking banlist/whitelist... (0/5)")
         CreateThread(function()
             local attempts = 0
             local isDone = false;
             --Do 5 attempts (2.5 mins)
             while isDone == false and attempts < 5 do
                 attempts = attempts + 1
-                d.update("\n[txAdmin] Checking banlist/whitelist... ("..attempts.."/5)")
+                d.update("\n[BetterLife] Checking banlist/whitelist... ("..attempts.."/5)")
                 PerformHttpRequest(url, function(httpCode, rawData, resultHeaders)
                     if isDone then return end
 
@@ -439,14 +532,14 @@ local function handleConnections(name, setKickReason, d)
                             logError("Checking banlist/whitelist failed to parse response: " .. respStr)
                         elseif respObj.error then
                             logError("Checking banlist/whitelist returned error: " .. tostring(respObj.error))
-                            d.done("\n[txAdmin] " .. tostring(respObj.error))
+                            d.done("\n[BetterLife] " .. tostring(respObj.error))
                             isDone = true
                         elseif type(respObj.allow) == "boolean" then
                             if respObj.allow == true then
                                 d.done()
                                 isDone = true
                             else
-                                local reason = respObj.reason or "\n[txAdmin] no reason provided"
+                                local reason = respObj.reason or "\n[BetterLife] Brak powodu"
                                 d.done("\n"..reason)
                                 isDone = true
                             end
@@ -466,7 +559,7 @@ local function handleConnections(name, setKickReason, d)
 
             --Block client if failed
             if not isDone then
-                d.done("\n[txAdmin] Failed to validate your banlist/whitelist status. Try again in a few minutes.")
+                d.done("\n[BetterLife] Failed to validate your banlist/whitelist status. Try again in a few minutes.")
                 isDone = true
             end
         end)
@@ -484,6 +577,7 @@ RegisterCommand("txaPing", txaPing, true)
 RegisterCommand("txaEvent", txaEvent, true)
 RegisterCommand("txaReportResources", txaReportResources, true)
 RegisterCommand("txaSetDebugMode", txaSetDebugMode, true)
+RegisterCommand("txaBlBridge", txaBlBridge, true)
 AddEventHandler('playerConnecting', handleConnections)
 SetHttpHandler(handleHttp)
 

@@ -11,6 +11,8 @@
     "maxClients": 48,
     "switchPageKey": "Tab",
     "txAdminVersion": "9.9.9",
-    "alignRight": false
+    "alignRight": false,
+    "announcementStyle": false,
+    "directMessageStyle": false
   }
 }

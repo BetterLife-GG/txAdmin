@@ -89,12 +89,13 @@ const checkFileWhitelist = (rootPath: string, url: string) => {
         '/favicon_offline.svg',
         '/favicon_online.svg',
         '/favicon_partial.svg',
+        '/betterlife-logo.svg',
         '/index.html',
+        '/200.html',
+        '/manifest.json',
         '/img/discord.png',
-        '/img/zap_login.png',
-        '/img/zap_main.png'
     ];
-    return nonHashedFiles.includes(url) || url.includes('.v800.');
+    return nonHashedFiles.includes(url) || url.startsWith('/fonts/') || url.startsWith('/assets/') || url.startsWith('/_nuxt/') || url.includes('.v800.');
 }
 
 

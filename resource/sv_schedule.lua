@@ -32,8 +32,20 @@ local function normalizeTimeString(time)
     return nil
 end
 
---- Internal helper to send schedule requests to txAdmin intercom
-local function requestSchedulerIntercom(action, parameter, reason, invokingRes, cb)
+--- Internal helper to send schedule requests to txAdmin intercom.
+--- Falls back to FD3 structured trace only when HTTP intercom fails/unreachable.
+local function sendBridgedFallback(command, time, reason, invokingRes)
+    PrintStructuredTrace(json.encode({
+        type = 'txAdminCommandBridge',
+        command = command,
+        time = time,
+        reason = reason,
+        author = invokingRes,
+        invokingResource = invokingRes
+    }))
+end
+
+local function requestSchedulerIntercom(action, parameter, reason, invokingRes, cb, bridgeFallback)
     local url = "http://" .. TX_LUACOMHOST .. "/intercom/schedule"
     local payload = json.encode({
         txAdminToken = TX_LUACOMTOKEN,
@@ -50,11 +62,17 @@ local function requestSchedulerIntercom(action, parameter, reason, invokingRes, 
                 if resp.success then
                     if cb then cb(true, resp.message or resp) end
                 else
-                    local errMsg = resp.error or 'unknown txAdmin error'
+                    local errMsg = resp.error or 'unknown BetterLife error'
                     if cb then cb(false, errMsg) end
                 end
                 return
             end
+        end
+
+        if bridgeFallback then
+            sendBridgedFallback(bridgeFallback.command, bridgeFallback.time, reason, invokingRes)
+            if cb then cb(true, 'Scheduled via FD3 bridge fallback') end
+            return
         end
 
         local err = "HTTP request failed (code " .. tostring(httpCode) .. ")"
@@ -92,24 +110,19 @@ local function scheduleRestart(time, reason, cb)
         return false, err
     end
 
-    -- Send FD3 trace as fast bridged backup
-    PrintStructuredTrace(json.encode({
-        type = 'txAdminCommandBridge',
+    local bridgeFallback = {
         command = 'scheduleRestart',
         time = normalizedTime,
-        reason = reason,
-        author = invokingRes,
-        invokingResource = invokingRes
-    }))
+    }
 
     if cb then
-        requestSchedulerIntercom('setNextTempSchedule', normalizedTime, reason, invokingRes, cb)
+        requestSchedulerIntercom('setNextTempSchedule', normalizedTime, reason, invokingRes, cb, bridgeFallback)
         return true
     elseif canYield() then
         local p = promise.new()
         requestSchedulerIntercom('setNextTempSchedule', normalizedTime, reason, invokingRes, function(success, message)
             p:resolve({ success = success, message = message })
-        end)
+        end, bridgeFallback)
         local result = Citizen.Await(p)
         return result.success, result.message
     else
@@ -117,7 +130,7 @@ local function scheduleRestart(time, reason, cb)
             if not success then
                 txPrintError('[scheduleRestart] ' .. tostring(message))
             end
-        end)
+        end, bridgeFallback)
         return true
     end
 end
@@ -140,23 +153,18 @@ local function cancelRestart(reason, cb)
         reason = nil
     end
 
-    -- Send FD3 trace as fast bridged backup
-    PrintStructuredTrace(json.encode({
-        type = 'txAdminCommandBridge',
+    local bridgeFallback = {
         command = 'cancelRestart',
-        reason = reason,
-        author = invokingRes,
-        invokingResource = invokingRes
-    }))
+    }
 
     if cb then
-        requestSchedulerIntercom('setNextSkip', true, reason, invokingRes, cb)
+        requestSchedulerIntercom('setNextSkip', true, reason, invokingRes, cb, bridgeFallback)
         return true
     elseif canYield() then
         local p = promise.new()
         requestSchedulerIntercom('setNextSkip', true, reason, invokingRes, function(success, message)
             p:resolve({ success = success, message = message })
-        end)
+        end, bridgeFallback)
         local result = Citizen.Await(p)
         return result.success, result.message
     else
@@ -164,7 +172,7 @@ local function cancelRestart(reason, cb)
             if not success then
                 txPrintError('[cancelRestart] ' .. tostring(message))
             end
-        end)
+        end, bridgeFallback)
         return true
     end
 end
@@ -216,22 +224,18 @@ local function restartServer(reason, cb)
         reason = nil
     end
 
-    PrintStructuredTrace(json.encode({
-        type = 'txAdminCommandBridge',
+    local bridgeFallback = {
         command = 'restartServer',
-        reason = reason,
-        author = invokingRes,
-        invokingResource = invokingRes
-    }))
+    }
 
     if cb then
-        requestSchedulerIntercom('restartServer', nil, reason, invokingRes, cb)
+        requestSchedulerIntercom('restartServer', nil, reason, invokingRes, cb, bridgeFallback)
         return true
     elseif canYield() then
         local p = promise.new()
         requestSchedulerIntercom('restartServer', nil, reason, invokingRes, function(success, message)
             p:resolve({ success = success, message = message })
-        end)
+        end, bridgeFallback)
         local result = Citizen.Await(p)
         return result.success, result.message
     else
@@ -239,7 +243,7 @@ local function restartServer(reason, cb)
             if not success then
                 txPrintError('[restartServer] ' .. tostring(message))
             end
-        end)
+        end, bridgeFallback)
         return true
     end
 end
@@ -267,9 +271,9 @@ RegisterCommand('txaScheduleRestart', function(source, args)
     local reason = #args > 0 and table.concat(args, ' ') or nil
     scheduleRestart(time, reason, function(success, msg)
         if success then
-            txPrint("^2[txAdmin] " .. tostring(msg) .. "^0")
+            txPrint("^2[BetterLife] " .. tostring(msg) .. "^0")
         else
-            txPrintError("[txAdmin] Failed to schedule restart: " .. tostring(msg))
+            txPrintError("[BetterLife] Failed to schedule restart: " .. tostring(msg))
         end
     end)
 end, true)
@@ -279,9 +283,9 @@ RegisterCommand('txaCancelRestart', function(source, args)
     local reason = #args > 0 and table.concat(args, ' ') or nil
     cancelRestart(reason, function(success, msg)
         if success then
-            txPrint("^2[txAdmin] " .. tostring(msg) .. "^0")
+            txPrint("^2[BetterLife] " .. tostring(msg) .. "^0")
         else
-            txPrintError("[txAdmin] Failed to cancel restart: " .. tostring(msg))
+            txPrintError("[BetterLife] Failed to cancel restart: " .. tostring(msg))
         end
     end)
 end, true)

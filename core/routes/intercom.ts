@@ -123,6 +123,12 @@ export default async function Intercom(ctx: InitializedCtx) {
                 error: 'Unknown schedule action.',
             });
         }
+    } else if (scope == 'blAdmin') {
+        txCore.fxBridge.handleBridgeIntercom(postData);
+        return ctx.send({
+            txAdminVersion: txEnv.txaVersion,
+            success: true,
+        });
     } else {
         return ctx.send({
             type: 'danger',

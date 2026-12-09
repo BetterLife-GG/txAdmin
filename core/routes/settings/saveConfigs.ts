@@ -378,7 +378,7 @@ const handleDiscordCard: CardHandler = async (inputConfig, sendTypedResp) => {
             - Navigate to \`Bot > Privileged Gateway Intents\`.
             - Enable the \`GUILD_MEMBERS\` intent.
             - Press save on the developer portal.
-            - Go to the \`txAdmin > Settings > Discord Bot\` and press save.`;
+            - Go to \`BetterLife > Settings > Discord Bot\` and press save.`;
         } else if (errorCode === 'CustomNoGuild') {
             const inviteUrl = ('clientId' in (error as any))
                 ? `https://discord.com/oauth2/authorize?client_id=${(error as any).clientId}&scope=bot&permissions=0`

@@ -22,6 +22,11 @@ export const childProcessEventBlackHole = (...args: any[]) => {
 };
 
 
+const encodeStyleConvarHex = (styleObj: unknown) => {
+    const jsonStr = JSON.stringify(styleObj ?? {});
+    return Buffer.from(jsonStr, 'utf8').toString('hex');
+};
+
 /**
  * Returns a tuple with the convar name and value, formatted for the server command line
  */
@@ -44,6 +49,9 @@ export const getMutableConvars = (isSpawnArg = false) => {
         ['set', 'hideDefaultDirectMessage', txConfig.gameFeatures.hideDefaultDirectMessage],
         ['set', 'hideDefaultWarning', txConfig.gameFeatures.hideDefaultWarning],
         ['set', 'hideDefaultScheduledRestartWarning', txConfig.gameFeatures.hideDefaultScheduledRestartWarning],
+        ['set', 'scheduledRestartAuthor', txConfig.gameFeatures.scheduledRestartAuthor ?? 'Serwer'],
+        ['set', 'announcementStyle', encodeStyleConvarHex(txConfig.gameFeatures.announcementStyle)],
+        ['set', 'directMessageStyle', encodeStyleConvarHex(txConfig.gameFeatures.directMessageStyle)],
 
         //Server variables
         ['sets', 'sv_appearAllowlisted', txConfig.whitelist.mode !== 'disabled'],

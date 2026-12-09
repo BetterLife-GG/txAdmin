@@ -82,3 +82,8 @@ yarn.lock
 .next
 
 monitor.zip
+monitor.tar.gz
+panel/.nuxt/
+panel/.output/
+panel/dist/
+*.tsbuildinfo

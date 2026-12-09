@@ -219,9 +219,8 @@ export default class WebServer {
                 if (error.code !== 'EADDRINUSE') return;
                 fatalError.WebServer(0, [
                     `Failed to start HTTP server, port ${error.port} is already in use.`,
-                    'Maybe you already have another txAdmin running in this port.',
-                    'If you want to run multiple txAdmin instances, check the documentation for the port convar.',
-                    'You can also try restarting the host machine.',
+                    'Maybe you already have another instance running on this port.',
+                    'Check the port configuration convar or restart the host machine.',
                 ]);
             };
             //@ts-ignore

@@ -25,14 +25,14 @@ body {
     font-family: sans-serif;
     font-size: 1.5em;
     text-align: center;
-    background-color: #222326;
-    color: #F7F7F8;
+    background-color: #14161A;
+    color: #F4F6FA;
     padding: 2em;
-    border: 1px solid #333539;
+    border: 1px solid #2C313B;
     border-radius: 0.5em;
 }
 .notice a {
-    color: #F00A53;
+    color: #2A8CFF;
 }
 </style>
     <p class="notice">
@@ -53,7 +53,7 @@ body {
  * For the hosting provider routes
  */
 export const hostAuthMw = async (ctx: InitializedCtx, next: Function) => {
-    const docs = 'https://aka.cfx.re/txadmin-env-config';
+    const docs = 'Check TXHOST_API_TOKEN configuration.';
 
     //Token disabled
     if (txHostConfig.hostApiToken === 'disabled') {

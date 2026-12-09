@@ -65,7 +65,7 @@ export default class TxManager {
         //Updates the terminal title every 15 seconds
         if(txEnv.setConsoleTitle){
             setInterval(() => {
-                setTTYTitle(`(${txCore.fxPlayerlist.onlineCount}) ${txConfig.general.serverName} - txAdmin`);
+                setTTYTitle(`(${txCore.fxPlayerlist.onlineCount}) ${txConfig.general.serverName} - BetterLife`);
             }, 15000);
         }
 

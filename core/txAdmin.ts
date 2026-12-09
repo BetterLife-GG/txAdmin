@@ -63,10 +63,10 @@ class GlobalTxManager {
                 const servers = txGlobal.serverManager?.getAllServers() ?? [];
                 const totalPlayers = servers.reduce((sum, srv) => sum + (srv.fxPlayerlist?.onlineCount ?? 0), 0);
                 if (servers.length > 1) {
-                    setTTYTitle(`(${totalPlayers} players / ${servers.length} servers) - txAdmin`);
+                    setTTYTitle(`(${totalPlayers} players / ${servers.length} servers) - BetterLife`);
                 } else {
-                    const srvName = servers[0]?.configStore?.active?.general?.serverName ?? 'txAdmin';
-                    setTTYTitle(`(${totalPlayers}) ${srvName} - txAdmin`);
+                    const srvName = servers[0]?.configStore?.active?.general?.serverName ?? 'BetterLife';
+                    setTTYTitle(`(${totalPlayers}) ${srvName} - BetterLife`);
                 }
             }, 15000);
         }

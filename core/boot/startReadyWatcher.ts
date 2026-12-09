@@ -68,8 +68,8 @@ export const getPublicIp = async () => {
 
 const getOSMessage = async () => {
     const serverMessage = [
-        `To be able to access txAdmin from the internet open port ${txHostConfig.txaPort}`,
-        'on your OS Firewall as well as in the hosting provider.',
+        `To be able to access BetterLife Panel from the internet open port ${txHostConfig.txaPort}`,
+        'on your OS Firewall.',
     ];
     const winWorkstationMessage = [
         '[!] Home-hosting fxserver is not recommended [!]',

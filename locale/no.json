@@ -34,8 +34,8 @@
     "whitelist_messages": {
         "admin_only": {
             "mode_title": "Denne serveren er i <strong>kun-Admin</strong> modus.",
-            "insufficient_ids": "Du har ingen <code>discord</code> eller <code>fivem</code> identifikatorer, du trenger minst en av dem for at det skal kunne valideres om du er en txAdmin administrator.",
-            "deny_message": "Dine identifikatorer er ikke tilknyttet en txAdmin administrator."
+            "insufficient_ids": "Du har ingen <code>discord</code> eller <code>fivem</code> identifikatorer, du trenger minst en av dem for at det skal kunne valideres om du er en BetterLife administrator.",
+            "deny_message": "Dine identifikatorer er ikke tilknyttet en BetterLife administrator."
         },
         "guild_member": {
             "mode_title": "Denne serveren er i <strong>Discord server Medlem Whitelist</strong> modus.",
@@ -74,12 +74,12 @@
     },
     "nui_menu": {
         "misc": {
-            "help_message": "txAdmin Menu ble aktivert, skriv /tx for å åpne den.\nDu kan også binde en tast [Game Settings > Key Bindings > FiveM > Menu: Open Main Page].",
-            "menu_not_admin": "Dine identifikatorer er ikke tilknyttet noen administratorer registrert på txAdmin.\nVist du er registrert inne på txAdmin, gå til Admin Manager og sjekk at identifikatorene dine er lagret.",
-            "menu_auth_failed": "txAdmin Menu autentisering mislyktes grunnet: %{reason}",
+            "help_message": "BetterLife Menu ble aktivert, skriv /tx for å åpne den.\nDu kan også binde en tast [Game Settings > Key Bindings > FiveM > Menu: Open Main Page].",
+            "menu_not_admin": "Dine identifikatorer er ikke tilknyttet noen administratorer registrert på BetterLife.\nVist du er registrert inne på BetterLife, gå til Admin Manager og sjekk at identifikatorene dine er lagret.",
+            "menu_auth_failed": "BetterLife Menu autentisering mislyktes grunnet: %{reason}",
             "no_perms": "Du har ikke tillatelse til å gjøre dette.",
             "unknown_error": "Det oppstod en ukjent feil.",
-            "not_enabled": "txAdmin Menu er ikke aktivert! Du kan aktivere menyen inne på instillinger på txAdmin siden.",
+            "not_enabled": "BetterLife Menu er ikke aktivert! Du kan aktivere menyen inne på instillinger på BetterLife siden.",
             "announcement_title": "Server Kunngjøring av %{author}:",
             "directmessage_title": "DM fra admin %{author}:",
             "dialog_empty_input": "Du må fylle inn feltet.",

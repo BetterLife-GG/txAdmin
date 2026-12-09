@@ -2,7 +2,7 @@
 if not TX_SERVER_MODE then return end
 
 if TX_LUACOMHOST == "invalid" or not TX_LUACOMTOKEN or TX_LUACOMTOKEN == "invalid" then
-    txPrint('^1API Host or Pipe Token ConVars not found. Do not start this resource if not using txAdmin.')
+    txPrint('^1API Host or Pipe Token ConVars not found. Do not start this resource outside BetterLife monitor.')
     return
 end
 
@@ -90,8 +90,6 @@ RegisterNetEvent('txsv:checkIfAdmin', function()
             perms = resp.permissions,
             bucket = 0
         }
-        sendInitialPlayerlist(src)
-        TriggerClientEvent('txcl:setAdmin', src, resp.name, resp.permissions)
         TriggerEvent('txAdmin:events:adminAuth', {
             netid = src,
             isAdmin = true,

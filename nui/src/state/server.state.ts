@@ -1,4 +1,10 @@
 import { LocaleType } from "@shared/localeMap";
+import {
+  DEFAULT_ANNOUNCEMENT_STYLE,
+  DEFAULT_DIRECT_MESSAGE_STYLE,
+  InGameNotificationStyle,
+  normalizeNotificationStyle,
+} from "@shared/notificationStyle";
 import { atom, selector, useRecoilValue, useSetRecoilState } from "recoil";
 import config from "../utils/config.json";
 
@@ -18,6 +24,8 @@ export interface ServerCtx {
   announceNotiPos: string;
   txAdminVersion: string;
   alignRight: boolean;
+  announcementStyle?: Partial<InGameNotificationStyle> | false;
+  directMessageStyle?: Partial<InGameNotificationStyle> | false;
 }
 
 const serverCtx = atom<ServerCtx>({
@@ -71,3 +79,31 @@ const notiLocationSelector = selector<AnnounceNotiLocation>({
 
 export const useAnnounceNotiPosValue = () =>
   useRecoilValue(notiLocationSelector);
+
+const announcementStyleSelector = selector<InGameNotificationStyle>({
+  key: "announcementStyle",
+  get: ({ get }) => {
+    const raw = get(serverCtx).announcementStyle;
+    return normalizeNotificationStyle(
+      raw && typeof raw === "object" ? raw : undefined,
+      DEFAULT_ANNOUNCEMENT_STYLE,
+    );
+  },
+});
+
+const directMessageStyleSelector = selector<InGameNotificationStyle>({
+  key: "directMessageStyle",
+  get: ({ get }) => {
+    const raw = get(serverCtx).directMessageStyle;
+    return normalizeNotificationStyle(
+      raw && typeof raw === "object" ? raw : undefined,
+      DEFAULT_DIRECT_MESSAGE_STYLE,
+    );
+  },
+});
+
+export const useAnnouncementStyleValue = () =>
+  useRecoilValue(announcementStyleSelector);
+
+export const useDirectMessageStyleValue = () =>
+  useRecoilValue(directMessageStyleSelector);

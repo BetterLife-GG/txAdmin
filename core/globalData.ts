@@ -479,9 +479,8 @@ if (ignoreDeprecatedConfigs) {
 }
 
 const isPterodactyl = !isWindows && process.env?.TXADMIN_ENABLE === '1';
-const isZapHosting = providerName === 'ZAP-Hosting';
-const setConsoleTitle = !(isPterodactyl || isZapHosting || providerName); //assume not a terminal
-
+const isZapHosting = false;
+const setConsoleTitle = !(isPterodactyl || providerName); //assume not a terminal
 
 //FXServer Display Version
 let fxsVersionTag = fxsVersion.toString();
@@ -489,25 +488,7 @@ if (fxsVerParsed.branch && fxsVerParsed.branch !== 'master') {
     fxsVersionTag += '-ft';
 }
 
-let providerTag = '';
-const partnerPrefixes = {
-    'gportal': 'GPor',
-    'nitrado': 'Nitr',
-    'nodecraft': 'NoCr',
-    'shockbyte': 'ShBy',
-    'xrealm': 'XRea',
-    'zaphosting': 'ZapH',
-} as { [key: string]: string };
-if (providerName) {
-    const cleanName = providerName.toLowerCase().replace(/[^a-z0-9]+/g, '');
-    if (cleanName in partnerPrefixes) {
-        providerTag = partnerPrefixes[cleanName];
-    }
-}
-
-if (providerTag) {
-    fxsVersionTag += `/${providerTag}`;
-} else if (isPterodactyl) {
+if (isPterodactyl) {
     fxsVersionTag += '/Ptero';
 } else if (isWindows && fxsVerParsed.platform === 'windows') {
     fxsVersionTag += '/Win';
@@ -564,10 +545,10 @@ export const txHostConfig = Object.freeze({
     fxsPort,
     netInterface,
 
-    //Provider
-    providerName,
-    providerLogo,
-    sourceName: providerName ?? 'Host Config',
+    //Provider (partner branding & ads disabled)
+    providerName: undefined as string | undefined,
+    providerLogo: undefined as any,
+    sourceName: 'Host Config',
 
     //Defaults
     defaults: {

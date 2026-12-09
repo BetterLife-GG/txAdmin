@@ -27,7 +27,7 @@ export default async function AuthDiscordRedirect(ctx: InitializedCtx) {
     const clientSecret = txConfig.discordBot?.oauthClientSecret;
     if (!clientId || !clientSecret) {
         return ctx.send<ApiOauthRedirectResp>({
-            error: 'Discord OAuth is not configured in txAdmin settings (Settings -> Discord).',
+            error: 'Discord OAuth is not configured in BetterLife settings (Settings -> Discord).',
         });
     }
 

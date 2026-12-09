@@ -34,8 +34,8 @@
     "whitelist_messages": {
         "admin_only": {
             "mode_title": "Bu sunucu <strong>Sadece-Yetkili</strong> modundunadır.",
-            "insufficient_ids": "<code>discord</code> veya <code>fivem</code> tanımlayıcısına sahip değilsiniz, en az bir tanesi sizin bir txAdmin yöneticisi olup olmadığınızı doğrulamak için gereklidir.",
-            "deny_message": "Tanımlayıcılarınız herhangi bir txAdmin yöneticisine ait değildir."
+            "insufficient_ids": "<code>discord</code> veya <code>fivem</code> tanımlayıcısına sahip değilsiniz, en az bir tanesi sizin bir BetterLife yöneticisi olup olmadığınızı doğrulamak için gereklidir.",
+            "deny_message": "Tanımlayıcılarınız herhangi bir BetterLife yöneticisine ait değildir."
         },
         "guild_member": {
             "mode_title": "Bu sunucu <strong>Discord Üye Beyaz Listesi</strong> modundunadır.",
@@ -74,12 +74,12 @@
     },
     "nui_menu": {
         "misc": {
-            "help_message": "txAdmin Menüsü etkinleştirildi, açmak için /tx yazın.\nAyrıca [Oyun Ayarları > Tuş Bağlantıları > FiveM > Menü: Ana Sayfayı Aç] öğesinde bir tuş ataması yapılandırabilirsiniz.",
-            "menu_not_admin": "Tanımlayıcılarınız, txAdmin'de kayıtlı herhangi bir yöneticiyle eşleşmiyor.\ntxAdmin'de kayıtlıysanız, Admin Manager'e gidin ve tanımlayıcılarınızın kaydedildiğinden emin olun.",
-            "menu_auth_failed": "txAdmin Menu authentication failed with reason: %{reason}",
+            "help_message": "BetterLife Menüsü etkinleştirildi, açmak için /tx yazın.\nAyrıca [Oyun Ayarları > Tuş Bağlantıları > FiveM > Menü: Ana Sayfayı Aç] öğesinde bir tuş ataması yapılandırabilirsiniz.",
+            "menu_not_admin": "Tanımlayıcılarınız, BetterLife'de kayıtlı herhangi bir yöneticiyle eşleşmiyor.\ntxAdmin'de kayıtlıysanız, Admin Manager'e gidin ve tanımlayıcılarınızın kaydedildiğinden emin olun.",
+            "menu_auth_failed": "BetterLife Menu authentication failed with reason: %{reason}",
             "no_perms": "Bu izne sahip değilsiniz.",
             "unknown_error": "Bilinmeyen bir hata oluştu.",
-            "not_enabled": "txAdmin Menüsü etkin değil! Bunu txAdmin ayarları sayfasından etkinleştirebilirsiniz.",
+            "not_enabled": "BetterLife Menüsü etkin değil! Bunu BetterLife ayarları sayfasından etkinleştirebilirsiniz.",
             "announcement_title": "%{author} tarafından Sunucu Duyurusu:",
             "dialog_empty_input": "Boş bir girdiniz olamaz.",
             "directmessage_title": "%{author} yöneticisinden DM:",

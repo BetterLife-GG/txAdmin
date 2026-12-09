@@ -1,5 +1,4 @@
-import { MutableRefObject, useEffect, useRef } from "react";
-import { debugLog } from "../utils/debugLog";
+import { useEffect, useRef } from "react";
 
 interface NuiMessageData<T = unknown> {
   action: string;
@@ -8,25 +7,12 @@ interface NuiMessageData<T = unknown> {
 
 type NuiHandlerSignature<T> = (data: T) => void;
 
-/**
- * A hook that manage events listeners for receiving data from the client scripts
- * @param action The specific `action` that should be listened for.
- * @param handler The callback function that will handle data relayed by this hook
- *
- * @example
- * useNuiEvent<{visibility: true, wasVisible: 'something'}>('setVisible', (data) => {
- *   // whatever logic you want
- * })
- *
- **/
-
 export const useNuiEvent = <T = any>(
   action: string,
   handler: (data: T) => void
 ) => {
-  const savedHandler: MutableRefObject<NuiHandlerSignature<T>> = useRef();
+  const savedHandler = useRef<NuiHandlerSignature<T> | undefined>(undefined);
 
-  // When handler value changes set mutable ref to handler val
   useEffect(() => {
     savedHandler.current = handler;
   }, [handler]);
@@ -35,17 +21,12 @@ export const useNuiEvent = <T = any>(
     const eventListener = (event: MessageEvent<NuiMessageData<T>>) => {
       const { action: eventAction, data } = event.data;
 
-      if (savedHandler.current && savedHandler.current.call) {
-        if (eventAction === action) {
-          //omg this is so annoying!!!
-          // debugLog(action, data, "NuiMessageReceived");
-          savedHandler.current(data);
-        }
+      if (savedHandler.current && eventAction === action) {
+        savedHandler.current(data);
       }
     };
 
     window.addEventListener("message", eventListener);
-    // Remove Event Listener on component cleanup
     return () => window.removeEventListener("message", eventListener);
   }, [action]);
 };

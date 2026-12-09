@@ -34,8 +34,8 @@
     "whitelist_messages": {
         "admin_only": {
             "mode_title": "Ο διακομιστής βρίσκεται σε <strong>Admin-only</strong> mode.",
-            "insufficient_ids": "Δεν έχεις <code>discord</code> or <code>fivem</code> identifiers, και τουλάχιστον ένα από αυτά απαιτείται για επικύρωση εάν είστε διαχειριστής στο txAdmin.",
-            "deny_message": "Τα identifiers σου δεν σχετίζονται με κάποιον txAdmin administrator."
+            "insufficient_ids": "Δεν έχεις <code>discord</code> or <code>fivem</code> identifiers, και τουλάχιστον ένα από αυτά απαιτείται για επικύρωση εάν είστε διαχειριστής στο BetterLife.",
+            "deny_message": "Τα identifiers σου δεν σχετίζονται με κάποιον BetterLife administrator."
         },
         "guild_member": {
             "mode_title": "Ο διακομιστής βρίσκεται σε <strong>Discord server Member Whitelist</strong> mode.",
@@ -74,12 +74,12 @@
     },
     "nui_menu": {
         "misc": {
-            "help_message": "To txAdmin Menu ενεργοποιήθηκε, πληκτρολόγησε /tx για να το ανοίξεις.\nΕπίσης μπορείς να καθορίσεις και keybind [Game Settings > Key Bindings > FiveM > Menu: Open Main Page].",
-            "menu_not_admin": "Τα αναγνωριστικά σου δεν ταιρίαζουν με αυτά κάποιου δηλωμένου Admin στο txAdmin.\nΕαν είσαι δηλωμένος στο txAdmin, πήγαινε στο Admin Manager και επιβεβαίωσε ότι τα αναγνωριστικά σου έχουν αποθηκευτεί.",
-            "menu_auth_failed": "txAdmin Menu authentication failed with reason: %{reason}",
+            "help_message": "To BetterLife Menu ενεργοποιήθηκε, πληκτρολόγησε /tx για να το ανοίξεις.\nΕπίσης μπορείς να καθορίσεις και keybind [Game Settings > Key Bindings > FiveM > Menu: Open Main Page].",
+            "menu_not_admin": "Τα αναγνωριστικά σου δεν ταιρίαζουν με αυτά κάποιου δηλωμένου Admin στο BetterLife.\nΕαν είσαι δηλωμένος στο BetterLife, πήγαινε στο Admin Manager και επιβεβαίωσε ότι τα αναγνωριστικά σου έχουν αποθηκευτεί.",
+            "menu_auth_failed": "BetterLife Menu authentication failed with reason: %{reason}",
             "no_perms": "Δεν έχεις αυτή την άδεια",
             "unknown_error": "Προκλήθηκε ένα άγνωστο σφάλμα.",
-            "not_enabled": "Tο txAdmin Menu δεν είναι ενεργοποιημένο ! Μπορείς να το ενεργοποιήσεις στήν σελίδα ρυθμίσεων του txAdmin.",
+            "not_enabled": "Tο BetterLife Menu δεν είναι ενεργοποιημένο ! Μπορείς να το ενεργοποιήσεις στήν σελίδα ρυθμίσεων του BetterLife.",
             "announcement_title": "Ανακοίνωση από τον %{author}:",
             "dialog_empty_input": "Δεν μπορείς να μην εισάγεις τίποτα.",
             "directmessage_title": "DM from admin %{author}:",

@@ -1,10 +1,10 @@
 export default {
   name: 'fivem',
-  logo: 'images/txadmin.png',
+  logo: '',
   palette: {
     mode: "dark",
     primary: {
-      main: "rgba(0,197,140,0.87)",
+      main: "rgba(42,140,255,0.92)",
     },
     success: {
       main: "rgba(0,149,108,0.87)",

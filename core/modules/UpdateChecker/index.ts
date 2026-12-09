@@ -67,9 +67,6 @@ export default class UpdateChecker {
     }
 
 
-    /**
-     * Check for txAdmin and FXServer updates
-     */
     async checkForUpdates() {
         const updates = await queryTxApi();
         if (!updates) return;
@@ -82,55 +79,13 @@ export default class UpdateChecker {
             }
         }
 
-        //If txAdmin update, check for delay before printing
-        if (updates.txa) {
-            //Setup delay data
-            const currTs = Date.now();
-            let delayData: CachedDelayType;
-            const rawCache = txCore.cacheStore.get(DELAY_CACHE_KEY);
-            const cachedData = parseCacheString(rawCache);
-            if (cachedData) {
-                delayData = cachedData;
-            } else {
-                delayData = {
-                    diceRoll: rollDice(),
-                    ts: currTs,
-                }
-                txCore.cacheStore.set(DELAY_CACHE_KEY, createCacheString(delayData));
-            }
+        // Suppress upstream txAdmin update notices for BetterLife fork
+        this.txaUpdateData = undefined;
 
-            //Get the delay, critical updates are notified right away
-            const notifDelayDays = updates.txa.isCritical ? 0 : getUpdateRolloutDelay(
-                updates.txa.semverDiff,
-                txEnv.txaVersion.includes('-'),
-                delayData.diceRoll
-            );
-            const notifDelayMs = notifDelayDays * 24 * 60 * 60 * 1000;
-            console.verbose.debug(`Update available, notification delayed by: ${notifDelayDays} day(s).`);
-            if (currTs - delayData.ts >= notifDelayMs) {
-                txCore.cacheStore.delete(DELAY_CACHE_KEY);
-                this.txaUpdateData = {
-                    version: updates.txa.version,
-                    isImportant: updates.txa.isImportant,
-                }
-                if (updates.txa.isImportant) {
-                    console.error('This version of txAdmin is outdated.');
-                    console.error('Please update as soon as possible.');
-                    console.error('For more information: https://discord.gg/uAmsGa2');
-                } else {
-                    console.warn('This version of txAdmin is outdated.');
-                    console.warn('A patch (bug fix) update is available for txAdmin.');
-                    console.warn('If you are experiencing any kind of issue, please update now.');
-                    console.warn('For more information: https://discord.gg/uAmsGa2');
-                }
-            }
-        }
-
-        //Sending event to the UI
-        if (this.txaUpdateData || this.fxsUpdateData) {
+        if (this.fxsUpdateData) {
             txCore.webServer.webSocket.pushEvent<UpdateAvailableEventType>('updateAvailable', {
                 fxserver: this.fxsUpdateData,
-                txadmin: this.txaUpdateData,
+                txadmin: undefined,
             });
         }
     }

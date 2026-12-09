@@ -37,6 +37,7 @@ export {
 } from './multiServer/globalSettings';
 
 export { default as cfgEditor_page } from './cfgEditor/get';
+export { default as cfgEditor_data } from './cfgEditor/data';
 export { default as cfgEditor_save } from './cfgEditor/save';
 
 export { default as deployer_stepper } from './deployer/stepper';
@@ -60,6 +61,7 @@ export { default as setup_post } from './setup/post';
 export { default as fxserver_commands } from './fxserver/commands';
 export { default as fxserver_controls } from './fxserver/controls';
 export { default as fxserver_downloadLog } from './fxserver/downloadLog';
+export { default as fxserver_resources } from './fxserver/resources';
 export { default as fxserver_schedule } from './fxserver/schedule';
 
 export { default as history_stats } from './history/stats';
@@ -89,3 +91,37 @@ export {
     get as dev_get,
     post as dev_post,
 } from './devDebug.js';
+
+export {
+    blAdmin_overview,
+    blAdmin_catalogs,
+    blAdmin_watchlist,
+    blAdmin_watchlistSet,
+    blAdmin_telemetry,
+    blAdmin_action,
+    blAdmin_screenshot,
+    blAdmin_video,
+    blAdmin_liveStart,
+    blAdmin_liveSignal,
+    blAdmin_evidence,
+    blAdmin_reports,
+    blAdmin_reportAction,
+    blAdmin_dbSearch,
+    blAdmin_dbAccount,
+    blAdmin_dbInventory,
+    blAdmin_dbBank,
+    blAdmin_worldGet,
+    blAdmin_worldPost,
+    blAdmin_scriptsPost,
+    blAdmin_vehiclesList,
+    blAdmin_vehiclesAction,
+} from './blAdmin';
+
+export {
+    blRuncode_uiAsset,
+    blRuncode_snippets,
+    blRuncode_saveSnippet,
+    blRuncode_deleteSnippet,
+    blRuncode_execute,
+    blRuncode_poll,
+} from './blRuncode';

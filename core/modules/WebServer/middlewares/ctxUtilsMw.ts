@@ -185,7 +185,7 @@ export default async function ctxUtilsMw(ctx: CtxWithVars, next: Next) {
                 isWebInterface: isWebInterface,
                 csrfToken: possiblyAuthedAdmin?.csrfToken ?? 'not_set',
                 TX_BASE_PATH: (isWebInterface) ? '' : consts.nuiWebpipePath,
-                PAGE_TITLE: data?.headerTitle ?? 'txAdmin',
+                PAGE_TITLE: data?.headerTitle ?? 'BetterLife',
             }),
 
             //Escaping utilities

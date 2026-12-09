@@ -6,6 +6,7 @@ import { createDashboardRoom } from './wsRooms/dashboard';
 import { createPlayerlistRoom } from './wsRooms/playerlist';
 import { createLiveconsoleRoom } from './wsRooms/liveconsole';
 import { createServerlogRoom } from './wsRooms/serverlog';
+import { createBlAdminRoom } from './wsRooms/bladmin';
 import { AuthedAdminType, checkRequestAuth } from './authLogic';
 import { SocketWithSession } from './ctxTypes';
 import { isIpAddressLocal } from '@lib/host/isIpAddressLocal';
@@ -28,7 +29,7 @@ export type RoomType = {
     initialData: () => any;
 };
 
-const VALID_ROOMS = ['status', 'dashboard', 'liveconsole', 'serverlog', 'playerlist'] as const;
+const VALID_ROOMS = ['status', 'dashboard', 'liveconsole', 'serverlog', 'playerlist', 'bladmin'] as const;
 type RoomNames = typeof VALID_ROOMS[number];
 type ServerRoomsMap = Record<RoomNames, RoomType>;
 
@@ -63,6 +64,7 @@ const createRoomsForServer = (): ServerRoomsMap => ({
     playerlist: createPlayerlistRoom(),
     liveconsole: createLiveconsoleRoom(),
     serverlog: createServerlogRoom(),
+    bladmin: createBlAdminRoom(),
 });
 
 const toSocketRoomKey = (roomName: RoomNames, serverSlug: string) => `${roomName}#${serverSlug}`;
@@ -234,7 +236,10 @@ export default class WebSocket {
             const boundServer = targetServer;
 
             boundServer.runInContext(() => {
-                // Push updated server list on connect
+                // Push updated server list and server-scoped auth data on connect
+                if (typeof nuiToken !== 'string') {
+                    socket.emit('updateAuthData', authedAdmin.getAuthData(boundServer.slug));
+                }
                 socket.emit('serverList', txGlobal.serverManager.getServerSummaries(authedAdmin));
 
                 for (const requestedRoomName of requestedRooms) {
@@ -352,5 +357,14 @@ export default class WebSocket {
      */
     pushEvent<T>(name: string, data: T) {
         this.#eventBuffer.push({ name, data });
+    }
+
+    /**
+     * Immediately emits an event to all sockets joined to a specific server room
+     */
+    emitServerRoomEvent(roomName: RoomNames, eventName: string, data: any, serverSlug?: string) {
+        const targetSlug = serverSlug ?? getActiveServerOrNull()?.slug;
+        if (!targetSlug) return;
+        this.#io.to(toSocketRoomKey(roomName, targetSlug)).emit(eventName, data);
     }
 }

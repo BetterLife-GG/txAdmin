@@ -24,7 +24,7 @@ export default async function MasterActionsAction(ctx: AuthedCtx) {
         return ctx.send({ error: 'Only the master account has permission to view/use this page.' });
     }
     if (!ctx.txVars.isWebInterface) {
-        return ctx.send({ error: 'This functionality cannot be used by the in-game menu, please use the web version of txAdmin.' });
+        return ctx.send({ error: 'This functionality is only available in the BetterLife Web Panel.' });
     }
 
     //Delegate to the specific action functions

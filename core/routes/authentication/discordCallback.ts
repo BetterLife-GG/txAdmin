@@ -2,7 +2,6 @@ const modulename = 'WebServer:AuthDiscordCallback';
 import consoleFactory from '@lib/console';
 import { InitializedCtx } from '@modules/WebServer/ctxTypes';
 import { AuthedAdmin, DiscordSessAuthType } from '@modules/WebServer/authLogic';
-import { txGlobal } from '@core/multiServer/context';
 import { getDiscordAvatarUrl } from '@modules/AdminStore/providers/Discord';
 import { z } from 'zod';
 import { ApiOauthCallbackErrorResp, ApiOauthCallbackResp } from '@shared/authApiTypes';
@@ -112,11 +111,11 @@ export default async function AuthDiscordCallback(ctx: InitializedCtx) {
             } satisfies DiscordSessAuthType,
         });
 
-        const firstSlug = txGlobal.serverManager.getServerSummaries(authedAdmin)[0]?.slug;
+        const initialSlug = authedAdmin.resolveAccessibleServerSlug(ctx.state?.explicitServerSlug);
         authedAdmin.logAction(`logged in from ${ctx.ip} via discord auth`);
         txCore.metrics.txRuntime.loginOrigins.count(ctx.txVars.hostType);
         txCore.metrics.txRuntime.loginMethods.count('discord');
-        return ctx.send<ApiOauthCallbackResp>(authedAdmin.getAuthData(firstSlug));
+        return ctx.send<ApiOauthCallbackResp>(authedAdmin.getAuthData(initialSlug));
     } catch (error) {
         console.error(`Failed to authenticate admin session: ${(error as Error).message}`);
         return ctx.send<ApiOauthCallbackResp>({

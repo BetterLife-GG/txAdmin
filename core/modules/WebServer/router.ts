@@ -82,10 +82,12 @@ export default () => {
     //FXServer
     router.post('/fxserver/controls', apiAuthMw, routes.fxserver_controls);
     router.post('/fxserver/commands', apiAuthMw, routes.fxserver_commands);
+    router.get('/fxserver/resources', apiAuthMw, routes.fxserver_resources);
     router.get('/fxserver/downloadLog', webAuthMw, routes.fxserver_downloadLog);
     router.post('/fxserver/schedule', apiAuthMw, routes.fxserver_schedule);
 
     //CFG Editor
+    router.get('/cfgEditor/data', apiAuthMw, routes.cfgEditor_data);
     router.post('/cfgEditor/save', apiAuthMw, routes.cfgEditor_save);
 
     //Control routes
@@ -127,6 +129,38 @@ export default () => {
 
     //Host routes
     router.get('/host/status', hostAuthMw, routes.host_status);
+
+    //BetterLife bl-admin Bridge & Command Center routes
+    router.get('/blAdmin/overview', apiAuthMw, routes.blAdmin_overview);
+    router.get('/blAdmin/catalogs', apiAuthMw, routes.blAdmin_catalogs);
+    router.get('/blAdmin/watchlist', apiAuthMw, routes.blAdmin_watchlist);
+    router.post('/blAdmin/watchlist/set', apiAuthMw, routes.blAdmin_watchlistSet);
+    router.get('/blAdmin/telemetry', apiAuthMw, routes.blAdmin_telemetry);
+    router.post('/blAdmin/action', apiAuthMw, routes.blAdmin_action);
+    router.post('/blAdmin/surveillance/screenshot', apiAuthMw, routes.blAdmin_screenshot);
+    router.post('/blAdmin/surveillance/video', apiAuthMw, routes.blAdmin_video);
+    router.post('/blAdmin/surveillance/live/start', apiAuthMw, routes.blAdmin_liveStart);
+    router.post('/blAdmin/surveillance/live/signal', apiAuthMw, routes.blAdmin_liveSignal);
+    router.get('/blAdmin/surveillance/evidence', apiAuthMw, routes.blAdmin_evidence);
+    router.get('/blAdmin/reports', apiAuthMw, routes.blAdmin_reports);
+    router.post('/blAdmin/reports/action', apiAuthMw, routes.blAdmin_reportAction);
+    router.get('/blAdmin/db/search', apiAuthMw, routes.blAdmin_dbSearch);
+    router.get('/blAdmin/db/account', apiAuthMw, routes.blAdmin_dbAccount);
+    router.post('/blAdmin/db/inventory', apiAuthMw, routes.blAdmin_dbInventory);
+    router.post('/blAdmin/db/bank', apiAuthMw, routes.blAdmin_dbBank);
+    router.get('/blAdmin/world', apiAuthMw, routes.blAdmin_worldGet);
+    router.post('/blAdmin/world', apiAuthMw, routes.blAdmin_worldPost);
+    router.post('/blAdmin/scripts', apiAuthMw, routes.blAdmin_scriptsPost);
+    router.get('/blAdmin/vehicles', apiAuthMw, routes.blAdmin_vehiclesList);
+    router.post('/blAdmin/vehicles/action', apiAuthMw, routes.blAdmin_vehiclesAction);
+
+    //BetterLife bl-runcode Iframe & Remote Execution routes
+    router.get('/blRuncode/ui/:file', webAuthMw, routes.blRuncode_uiAsset);
+    router.get('/blRuncode/snippets', apiAuthMw, routes.blRuncode_snippets);
+    router.post('/blRuncode/snippets/save', apiAuthMw, routes.blRuncode_saveSnippet);
+    router.post('/blRuncode/snippets/delete', apiAuthMw, routes.blRuncode_deleteSnippet);
+    router.post('/blRuncode/execute', apiAuthMw, routes.blRuncode_execute);
+    router.get('/blRuncode/poll', apiAuthMw, routes.blRuncode_poll);
 
     //DevDebug routes - no auth
     if (txDevEnv.ENABLED) {

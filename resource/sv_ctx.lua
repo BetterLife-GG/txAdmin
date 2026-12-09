@@ -17,7 +17,27 @@ local ServerCtxObj = {
   txAdminVersion = '',
   alignRight = false,
   announceNotiPos = '', -- top-center, top-right, top-left, bottom-center, bottom-right, bottom-left
+  announcementStyle = false,
+  directMessageStyle = false,
 }
+
+local function decodeHexStyleConvar(convarName)
+  local raw = GetConvar(convarName, '')
+  if type(raw) ~= 'string' or #raw < 4 or (#raw % 2) ~= 0 then
+    return false
+  end
+  if not raw:match('^[0-9a-fA-F]+$') then
+    return false
+  end
+  local decodedJson = raw:gsub('..', function(cc)
+    return string.char(tonumber(cc, 16))
+  end)
+  local ok, parsed = pcall(json.decode, decodedJson)
+  if ok and type(parsed) == 'table' then
+    return parsed
+  end
+  return false
+end
 
 -- local function getRawCustomLocaleData()
 --   LoadResourceFile('monitor', '.runtime/locale.json', function(fileData)
@@ -109,13 +129,14 @@ local function syncServerCtx()
     ServerCtxObj.announceNotiPos = 'top-center'
   end
 
+  ServerCtxObj.announcementStyle = decodeHexStyleConvar('txAdmin-announcementStyle')
+  ServerCtxObj.directMessageStyle = decodeHexStyleConvar('txAdmin-directMessageStyle')
+
   debugPrint('Updated ServerCtx.')
   GlobalState.txAdminServerCtx = ServerCtxObj
 
-  -- Telling admins that the server context changed
-  for adminID, _ in pairs(TX_ADMINS) do
-    TriggerClientEvent('txcl:setServerCtx', adminID, ServerCtxObj)
-  end
+  -- Telling all connected players that the server context changed (styles/locale/menu settings)
+  TriggerClientEvent('txcl:setServerCtx', -1, ServerCtxObj)
 end
 
 RegisterNetEvent('txsv:req:serverCtx', function()

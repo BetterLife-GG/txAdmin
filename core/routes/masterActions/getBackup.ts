@@ -16,7 +16,7 @@ export default async function MasterActionsGet(ctx: AuthedCtx) {
         return ctx.utils.renderMessage('Only the master account has permission to view/use this page.');
     }
     if (!ctx.txVars.isWebInterface) {
-        return ctx.utils.renderMessage('This functionality cannot be used by the in-game menu, please use the web version of txAdmin.');
+        return ctx.utils.renderMessage('This functionality is only available in the BetterLife Web Panel.');
     }
 
     const dbPath = txCore.database?.dbPath ?? txHostConfig.playersDbPath ?? `${txEnv.profilePath}/data/playersDB.json`;

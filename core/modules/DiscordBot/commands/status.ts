@@ -26,7 +26,7 @@ const invalidUrlMessage = `Every URL must start with one of (\`http://\`, \`http
 URLs cannot be empty, if you do not want a URL then remove the URL line.`;
 
 const invalidPlaceholderMessage = `Your URL starts with \`{{\`, try removing it.
-If you just tried to edit a placeholder like \`{{serverBrowserUrl}}\` or \`{{serverJoinUrl}}\`, remember that those placeholders are replaced automatically by txAdmin, meaning you do not need to edit them at all.`
+If you just tried to edit a placeholder like \`{{serverBrowserUrl}}\` or \`{{serverJoinUrl}}\`, remember that those placeholders are replaced automatically by BetterLife, meaning you do not need to edit them at all.`
 
 const invalidEmojiMessage = `All emojis must be one of:
 - UTF-8 emoji ('😄')
@@ -153,9 +153,7 @@ export const generateStatusMessage = (
         embed.setColor(placeholders.statusColor as ColorResolvable);
         embed.setTimestamp();
         embed.setFooter({
-            iconURL: 'https://cdn.discordapp.com/emojis/1062339910654246964.webp?size=96&quality=lossless',
-            text: `txAdmin ${txEnv.txaVersion} • Updated every minute`,
-
+            text: `BetterLife ${txEnv.txaVersion} • Updated every minute`,
         });
     } catch (error) {
         throw new Error(`**Embed Class Error:** ${(error as Error).message}`);

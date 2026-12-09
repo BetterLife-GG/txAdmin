@@ -12,6 +12,7 @@ import FxScheduler from '@modules/FxScheduler';
 import FxResources from '@modules/FxResources';
 import FxPlayerlist from '@modules/FxPlayerlist';
 import FxRunner from '@modules/FxRunner';
+import FxBridge from '@modules/FxBridge';
 import DiscordBot from '@modules/DiscordBot';
 import { Deployer } from '@core/deployer';
 import { isNumber, isString } from '@modules/CacheStore';
@@ -139,6 +140,7 @@ export default class ServerInstance {
     public fxResources!: FxResources;
     public fxPlayerlist!: FxPlayerlist;
     public fxRunner!: FxRunner;
+    public fxBridge!: FxBridge;
     public discordBot!: DiscordBot;
     public manager: ServerTxManager;
 
@@ -201,6 +203,7 @@ export default class ServerInstance {
             this.fxScheduler = startPerServerModule(FxScheduler);
             this.fxResources = startPerServerModule(FxResources);
             this.fxPlayerlist = startPerServerModule(FxPlayerlist);
+            this.fxBridge = new FxBridge(this);
 
             this.isBooted = true;
         });
@@ -278,6 +281,12 @@ export default class ServerInstance {
         if (this.ownsDatabase && this.database) {
             try {
                 this.database.handleShutdown();
+            } catch {}
+        }
+
+        if (this.fxBridge) {
+            try {
+                this.fxBridge.clearPending('Serwer zatrzymany');
             } catch {}
         }
 

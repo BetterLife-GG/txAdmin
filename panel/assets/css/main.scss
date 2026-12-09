@@ -1,0 +1,228 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    --color-navy-900: #0c101b;
+    --color-navy-800: #161c2e;
+    --color-card: #1e263d;
+    --color-inset: #1e263d;
+    --color-glow: #2C9BFF;
+    --color-glow-rgb: 44 155 255;
+
+    --bl-bg: #0c101b;
+    --bl-surface: #161c2e;
+    --bl-panel: #1e263d;
+    --bl-elevated: #161c2e;
+    --bl-border: rgba(255, 255, 255, 0.08);
+    --bl-text: #F8FAFC;
+    --bl-muted: #94A3B8;
+    --bl-cyan: #2C9BFF;
+    --bl-pink: #F53CA5;
+  }
+
+  .light {
+    --bl-bg: #0c101b;
+    --bl-surface: #161c2e;
+    --bl-panel: #1e263d;
+    --bl-elevated: #161c2e;
+    --bl-border: rgba(255, 255, 255, 0.08);
+    --bl-text: #F8FAFC;
+    --bl-muted: #94A3B8;
+    --bl-cyan: #2C9BFF;
+    --bl-pink: #F53CA5;
+  }
+
+  * {
+    border-color: var(--bl-border);
+  }
+
+  html {
+    background-color: var(--color-navy-900);
+  }
+
+  body {
+    background-color: var(--color-navy-900);
+    background-image:
+      radial-gradient(75% 45% at 15% -5%, rgba(44, 155, 255, 0.14), transparent),
+      radial-gradient(60% 35% at 85% -5%, rgba(245, 60, 165, 0.09), transparent);
+    background-repeat: no-repeat;
+    color: var(--bl-text);
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background: rgba(44, 155, 255, 0.25);
+    color: #fff;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: rgba(12, 16, 27, 0.6);
+  }
+
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.22);
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(44, 155, 255, 0.55);
+  }
+
+  select,
+  option {
+    background-color: #111625;
+    color: #f8fafc;
+  }
+}
+
+/* Borderless Tonal Surface System */
+.bl-card {
+  background: var(--bl-surface);
+  border-radius: 0.75rem;
+}
+
+.bl-card-accent {
+  background: var(--bl-surface);
+  border-radius: 0.75rem;
+}
+
+.bl-sep {
+  height: 1px;
+  width: 100%;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.main-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 18px;
+  border-bottom: 2px solid transparent;
+  color: rgba(255, 255, 255, 0.58);
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.tab-btn:hover {
+  color: #ffffff;
+}
+
+.tab-btn.active {
+  color: #ffffff;
+  border-bottom-color: var(--color-glow);
+}
+
+.filter-pill {
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: #1e263d;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.filter-pill:hover {
+  background: #2d3d5e;
+  color: #ffffff;
+}
+
+.filter-pill.active {
+  background: rgba(44, 155, 255, 0.18);
+  color: #2C9BFF;
+  font-weight: 600;
+}
+
+@layer components {
+  .bl-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-bold rounded-lg transition-colors disabled:opacity-45 disabled:pointer-events-none;
+    background: #2C9BFF;
+    color: #0c101b;
+  }
+  .bl-btn-primary:hover:not(:disabled) {
+    background: #5CB3FF;
+  }
+
+  .bl-btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors disabled:opacity-45 disabled:pointer-events-none;
+    background: #1e263d;
+    color: #E2E8F0;
+  }
+  .bl-btn-secondary:hover:not(:disabled) {
+    background: #314266;
+    color: #FFFFFF;
+  }
+
+  .bl-btn-danger {
+    @apply inline-flex items-center justify-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors disabled:opacity-45 disabled:pointer-events-none;
+    background: rgba(239, 68, 68, 0.14);
+    color: #F87171;
+  }
+  .bl-btn-danger:hover:not(:disabled) {
+    background: #EF4444;
+    color: #FFFFFF;
+  }
+
+  .bl-input {
+    @apply w-full px-3.5 py-2 text-sm rounded-lg outline-none transition-colors;
+    background: #1e263d;
+    color: #F8FAFC;
+  }
+  .bl-input:focus {
+    background: #2c3b5b;
+  }
+  .bl-input::placeholder {
+    color: rgba(148, 163, 184, 0.65);
+  }
+
+  .bl-select-trigger {
+    @apply w-full px-3.5 py-2 text-sm rounded-lg outline-none transition-colors flex items-center justify-between gap-2 cursor-pointer;
+    background: #1e263d;
+    color: #F8FAFC;
+  }
+  .bl-select-trigger:hover:not(:disabled) {
+    background: #273352;
+  }
+  .bl-select-menu {
+    background: #111625;
+    border-radius: 0.75rem;
+    box-shadow: 0 20px 45px rgba(0, 0, 0, 0.65);
+  }
+  .bl-select-option {
+    @apply w-full px-3.5 py-2 text-xs text-slate-200 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer;
+  }
+  .bl-select-option:hover {
+    background: rgba(44, 155, 255, 0.12);
+    color: #FFFFFF;
+  }
+  .bl-select-option-active {
+    background: rgba(44, 155, 255, 0.18);
+    color: #2C9BFF;
+    font-weight: 600;
+  }
+}

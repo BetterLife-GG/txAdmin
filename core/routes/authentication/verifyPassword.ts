@@ -1,6 +1,5 @@
 const modulename = 'WebServer:AuthVerifyPassword';
 import { AuthedAdmin, PassSessAuthType } from '@modules/WebServer/authLogic';
-import { txGlobal } from '@core/multiServer/context';
 import { InitializedCtx } from '@modules/WebServer/ctxTypes';
 import { txEnv } from '@core/globalData';
 import consoleFactory from '@lib/console';
@@ -70,11 +69,11 @@ export default async function AuthVerifyPassword(ctx: InitializedCtx) {
         ctx.sessTools.set({ auth: sessData });
 
         const authedAdmin = new AuthedAdmin(vaultAdmin, sessData.csrfToken);
-        const firstSlug = txGlobal.serverManager.getServerSummaries(authedAdmin)[0]?.slug;
+        const initialSlug = authedAdmin.resolveAccessibleServerSlug(ctx.state?.explicitServerSlug);
         authedAdmin.logAction(`logged in from ${ctx.ip} via password auth`);
         txCore.metrics.txRuntime.loginOrigins.count(ctx.txVars.hostType);
         txCore.metrics.txRuntime.loginMethods.count('password');
-        return ctx.send<ReactAuthDataType>(authedAdmin.getAuthData(firstSlug));
+        return ctx.send<ReactAuthDataType>(authedAdmin.getAuthData(initialSlug));
     } catch (error) {
         console.warn(`Failed to authenticate ${postBody.username} with error: ${(error as Error).message}`);
         console.verbose.dir(error);
